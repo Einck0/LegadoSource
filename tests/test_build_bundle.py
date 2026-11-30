@@ -1,5 +1,6 @@
 """Exercise bundle generation with isolated synthetic JSON, not live source rules."""
 
+from datetime import datetime
 from html import unescape
 from html.parser import HTMLParser
 import json
@@ -188,7 +189,11 @@ class BuildBundleTests(unittest.TestCase):
         self.assertEqual(targets.count("sources/a 空格&.json"), 1)
         item = catalog["items"][1]
         self.assertEqual(item["title"], "测试")
-        self.assertEqual(item["updated"], "2026-01-02T03:04:05+00:00")
+        self.assertEqual(item["updated"], self.git("log", "-1", "--format=%cI", "--", "sources/a 空格&.json"))
+        self.assertEqual(
+            datetime.fromisoformat(item["updated"]),
+            datetime.fromisoformat("2026-01-02T03:04:05+00:00"),
+        )
         self.assertIn("源简介", "".join(DetailParser(item["description"]).text))
         generated = {p.name: p.read_bytes() for p in self.subscription.iterdir()}
         self.assertEqual(self.run_builder().returncode, 0)
