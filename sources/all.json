@@ -1,1 +1,56 @@
-[{"bookSourceComment":"仅用于个人阅读。登录通过 kakuyomu 官方页面完成；不绕过付费、登录限制或风控，不批量下载、不转载内容。使用前请自行确认 kakuyomu 当前服务条款及作品授权。","bookSourceGroup":"小说","bookSourceName":"kakuyomu","bookSourceType":0,"bookSourceUrl":"https://kakuyomu.jp","bookUrlPattern":"https://kakuyomu\\.jp/works/\\d+","customOrder":0,"enabled":true,"enabledCookieJar":true,"enabledExplore":false,"exploreUrl":"","header":"{\n  \"User-Agent\": \"Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36\",\n  \"Accept-Language\": \"ja-JP,ja;q=0.9,en;q=0.8\"\n}","lastUpdateTime":0,"loginCheckJs":"","loginUi":"","loginUrl":"https://kakuyomu.jp/auth/login","respondTime":180000,"ruleBookInfo":{"author":"//main//a[starts-with(@href, '/users/')][1]/text()","coverUrl":"//meta[@property='og:image']/@content","intro":"@css:div[class*='CollapseTextWithKakuyomuLinks_collapseText']@text","kind":"//main//a[contains(@href, '/genres/')][1]/text()","lastChapter":"","name":"//main//h1[1]/text()","tocUrl":""},"ruleContent":{"content":"@css:.widget-episodeBody@html","nextContentUrl":"//link[@rel='next']/@href","sourceRegex":"","webJs":""},"ruleExplore":{},"ruleSearch":{"author":"./h3//a[starts-with(@href, '/users/')][1]/text()","bookList":"//h3[.//a[starts-with(@href, '/works/')]]/..","bookUrl":"./h3//a[starts-with(@href, '/works/')][1]/@href","coverUrl":"","intro":"./a[starts-with(@href, '/works/')][1]","kind":"./div//a[contains(@href, '/genres/')][1]/text()","lastChapter":"","name":"./h3//a[starts-with(@href, '/works/')][1]/text()","wordCount":""},"ruleToc":{"chapterList":":Episode:([0-9]+)\"[:][{]\"__typename\":\"Episode\",\"id\":\"[0-9]+\",\"title\":\"((?:\\\\.|[^\"])*)\"","chapterName":"@js:JSON.parse('\"' + result.get(2) + '\"')","chapterUrl":"@js:baseUrl.replace(/\\/$/, '') + '/episodes/' + result.get(1)","nextTocUrl":""},"searchUrl":"/search?q={{key}}&page={{page}}","weight":0}]
+[
+  {
+    "bookSourceComment": "仅用于个人阅读。登录通过 kakuyomu 官方页面完成；不绕过付费、登录限制或风控，不批量下载、不转载内容。使用前请自行确认 kakuyomu 当前服务条款及作品授权。",
+    "bookSourceGroup": "小说",
+    "bookSourceName": "kakuyomu",
+    "bookSourceType": 0,
+    "bookSourceUrl": "https://kakuyomu.jp",
+    "bookUrlPattern": "https://kakuyomu\\.jp/works/\\d+",
+    "customOrder": 0,
+    "enabled": true,
+    "enabledCookieJar": true,
+    "enabledExplore": false,
+    "exploreUrl": "",
+    "header": "{\n  \"User-Agent\": \"Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36\",\n  \"Accept-Language\": \"ja-JP,ja;q=0.9,en;q=0.8\"\n}",
+    "lastUpdateTime": 0,
+    "loginCheckJs": "",
+    "loginUi": "",
+    "loginUrl": "https://kakuyomu.jp/auth/login",
+    "respondTime": 180000,
+    "ruleBookInfo": {
+      "author": "//main//a[starts-with(@href, '/users/')][1]/text()",
+      "coverUrl": "//meta[@property='og:image']/@content",
+      "intro": "@css:div[class*='CollapseTextWithKakuyomuLinks_collapseText']@text",
+      "kind": "//main//a[contains(@href, '/genres/')][1]/text()",
+      "lastChapter": "",
+      "name": "//main//h1[1]/text()",
+      "tocUrl": ""
+    },
+    "ruleContent": {
+      "content": "@css:.widget-episodeBody@html",
+      "nextContentUrl": "//link[@rel='next']/@href",
+      "sourceRegex": "",
+      "webJs": ""
+    },
+    "ruleExplore": {},
+    "ruleSearch": {
+      "author": "./h3//a[starts-with(@href, '/users/')][1]/text()",
+      "bookList": "//h3[.//a[starts-with(@href, '/works/')]]/..",
+      "bookUrl": "./h3//a[starts-with(@href, '/works/')][1]/@href",
+      "coverUrl": "",
+      "intro": "./a[starts-with(@href, '/works/')][1]",
+      "kind": "./div//a[contains(@href, '/genres/')][1]/text()",
+      "lastChapter": "",
+      "name": "./h3//a[starts-with(@href, '/works/')][1]/text()",
+      "wordCount": ""
+    },
+    "ruleToc": {
+      "chapterList": ":Episode:([0-9]+)\"[:][{]\"__typename\":\"Episode\",\"id\":\"[0-9]+\",\"title\":\"((?:\\\\.|[^\"])*)\"",
+      "chapterName": "@js:JSON.parse('\"' + result.get(2) + '\"')",
+      "chapterUrl": "@js:baseUrl.replace(/\\/$/, '') + '/episodes/' + result.get(1)",
+      "nextTocUrl": ""
+    },
+    "searchUrl": "/search?q={{key}}&page={{page}}",
+    "weight": 0
+  }
+]
