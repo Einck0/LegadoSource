@@ -1,0 +1,49 @@
+name: Build source bundle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'sources/*.json'
+      - '!sources/all.json'
+      - 'scripts/build-bundle.py'
+      - 'tests/test_build_bundle.py'
+      - '.github/workflows/build-bundle.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: source-bundle-main
+  cancel-in-progress: false
+
+jobs:
+  build-bundle:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test generator
+        run: python3 -m unittest discover -s tests -v
+      - name: Generate bundle
+        run: python3 scripts/build-bundle.py
+      - name: Commit and push bundle if changed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- sources/all.json; then
+            echo "Bundle is already up to date."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- sources/all.json
+          git commit -m "chore: regenerate source bundle"
+          git push origin HEAD:main
