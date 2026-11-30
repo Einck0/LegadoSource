@@ -1,5 +1,7 @@
 """Exercise bundle generation with isolated synthetic JSON, not live source rules."""
 
+from html import unescape
+from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
@@ -7,7 +9,30 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
+from urllib.parse import parse_qs, unquote, urlsplit
 import unittest
+
+
+class DetailParser(HTMLParser):
+    """Collect rendered links, text and active markup after Legado's unescape."""
+
+    def __init__(self, description):
+        super().__init__()
+        self.links = []
+        self.text = []
+        self.active = []
+        self.feed(unescape(description))
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag in ("script", "iframe", "img") or any(k.startswith("on") for k in attrs):
+            self.active.append((tag, attrs))
+        if tag == "a":
+            self.links.append(attrs["href"])
+
+    def handle_data(self, data):
+        self.text.append(data)
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "build-bundle.py"
@@ -23,6 +48,25 @@ class BuildBundleTests(unittest.TestCase):
         self.sources = self.root / "sources"
         self.sources.mkdir()
         self.bundle = self.sources / "all.json"
+        self.subscription = self.root / "subscription"
+        self.git("init", "--quiet")
+        self.git("config", "core.hooksPath", "/dev/null")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("commit", "--allow-empty", "--quiet", "-m", "Initialize fixture")
+
+    def git(self, *args):
+        result = subprocess.run(
+            ["git", *args], cwd=self.root, capture_output=True, text=True, timeout=10,
+            env={**os.environ, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+                 "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid",
+                 "GIT_AUTHOR_DATE": "2026-01-02T03:04:05+00:00",
+                 "GIT_COMMITTER_DATE": "2026-01-02T03:04:05+00:00"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.strip()
+
+    def catalog(self):
+        return json.loads((self.subscription / "catalog.json").read_text(encoding="utf-8"))
 
     def write_source(self, filename, value):
         (self.sources / filename).write_text(
@@ -98,6 +142,144 @@ class BuildBundleTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("JSONDecodeError", result.stderr)
         self.assertEqual(self.bundle.read_bytes(), b"unchanged\n")
+
+    def test_subscription_contract_and_import_targets(self):
+        source = {"bookSourceName": "测试", "bookSourceUrl": "https://example.invalid",
+                  "bookSourceComment": "源简介", "bookSourceGroup": "小说"}
+        self.write_source("a 空格&.json", [source])
+        self.git("add", "sources")
+        self.git("commit", "--quiet", "-m", "Add fixture")
+        result = self.run_builder()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rules = json.loads((self.subscription / "source.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(rules), 1)
+        rule = rules[0]
+        self.assertEqual(rule["sourceUrl"],
+                         "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json")
+        self.assertFalse(rule["singleUrl"])
+        self.assertFalse(rule["enableJs"])
+        self.assertTrue(rule["loadWithBaseUrl"])
+        for field, expected in {
+            "ruleArticles": "$.items[*]", "ruleTitle": "$.title", "ruleLink": "$.link",
+            "ruleDescription": "$.description", "rulePubDate": "$.updated",
+            "ruleNextPage": "$.next",
+        }.items():
+            self.assertEqual(rule[field], expected)
+        catalog = self.catalog()
+        self.assertEqual(catalog["next"], "")  # Non-empty rule enables snapshot cleanup in Legado.
+        self.assertEqual(len(catalog["items"]), 2)
+        targets = []
+        for item in catalog["items"]:
+            for field in ("title", "link", "description", "updated"):
+                self.assertIsInstance(item[field], str)
+                self.assertTrue(item[field])
+            detail = DetailParser(item["description"])
+            self.assertFalse(detail.active)
+            for link in detail.links:
+                parsed = urlsplit(link)
+                if parsed.scheme == "legado":
+                    self.assertEqual((parsed.netloc, parsed.path), ("import", "/bookSource"))
+                    target = parse_qs(parsed.query)["src"][0]
+                    self.assertEqual(urlsplit(target).netloc, "raw.githubusercontent.com")
+                    relative = unquote(urlsplit(target).path.split("/main/", 1)[1])
+                    targets.append(relative)
+                    self.assertEqual(json.loads((self.root / relative).read_text()), [source])
+        self.assertEqual(targets.count("sources/all.json"), 2)
+        self.assertEqual(targets.count("sources/a 空格&.json"), 1)
+        item = catalog["items"][1]
+        self.assertEqual(item["title"], "测试")
+        self.assertEqual(item["updated"], "2026-01-02T03:04:05+00:00")
+        self.assertIn("源简介", "".join(DetailParser(item["description"]).text))
+        generated = {p.name: p.read_bytes() for p in self.subscription.iterdir()}
+        self.assertEqual(self.run_builder().returncode, 0)
+        self.assertEqual({p.name: p.read_bytes() for p in self.subscription.iterdir()}, generated)
+
+    def test_subscription_tracks_add_modify_delete_even_without_declared_time(self):
+        first = {"bookSourceName": "甲", "bookSourceUrl": "https://a.example.invalid"}
+        second = {"bookSourceName": "乙", "bookSourceUrl": "https://b.example.invalid"}
+        self.write_source("a.json", [first])
+        self.assertEqual(self.run_builder().returncode, 0)
+        before = self.catalog()["items"][1]
+        self.write_source("b.json", [second])
+        self.assertEqual(self.run_builder().returncode, 0)
+        self.assertEqual([i["title"] for i in self.catalog()["items"]][1:], ["甲", "乙"])
+        self.write_source("a.json", [{**first, "bookSourceComment": "新简介"}])
+        self.assertEqual(self.run_builder().returncode, 0)
+        changed = self.catalog()["items"][1]
+        self.assertEqual(changed["link"], before["link"])
+        self.assertNotEqual(changed["description"], before["description"])
+        self.assertIn("新简介", "".join(DetailParser(changed["description"]).text))
+        (self.sources / "a.json").unlink()
+        self.assertEqual(self.run_builder().returncode, 0)
+        self.assertEqual([i["title"] for i in self.catalog()["items"]][1:], ["乙"])
+        self.assertEqual(json.loads(self.bundle.read_text()), [second])
+        (self.sources / "b.json").unlink()
+        self.assertEqual(self.run_builder().returncode, 0)
+        self.assertEqual(len(self.catalog()["items"]), 1)
+        self.assertIn("0 个书源", "".join(DetailParser(self.catalog()["items"][0]["description"]).text))
+
+    def test_detail_is_safe_after_legado_html_unescape(self):
+        attack = '<script>alert(1)</script><img src=x onerror="evil()"> & &#60;tag&#62; ]]> "'
+        source = {"bookSourceName": attack, "bookSourceUrl": "https://example.invalid/?a=1&b=2",
+                  "bookSourceGroup": attack, "bookSourceComment": attack}
+        self.write_source('a "&雪.json', [source])
+        result = self.run_builder()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        detail = DetailParser(self.catalog()["items"][1]["description"])
+        self.assertFalse(detail.active)
+        self.assertIn(attack, "".join(detail.text))
+        for link in detail.links:
+            self.assertIn(urlsplit(link).scheme, ("legado", "https"))
+            self.assertNotIn('"', link)
+        self.assertIn("sources/a%20%22%26%E9%9B%AA.json",
+                      parse_qs(urlsplit(detail.links[0]).query)["src"][0])
+
+    def test_invalid_subscription_metadata_preserves_all_outputs(self):
+        source = {"bookSourceName": "测试", "bookSourceUrl": "https://example.invalid"}
+        self.write_source("a.json", [source])
+        self.assertEqual(self.run_builder().returncode, 0)
+        original = {p: p.read_bytes() for p in [self.bundle, *self.subscription.iterdir()]}
+        for field, value in [("bookSourceComment", {}), ("bookSourceGroup", []),
+                             ("lastUpdateTime", "yesterday"), ("lastUpdateTime", -1)]:
+            with self.subTest(field=field, value=value):
+                self.write_source("a.json", [{**source, field: value}])
+                result = self.run_builder()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(field, result.stderr)
+                self.assertEqual({p: p.read_bytes() for p in original}, original)
+
+    def test_workflow_stages_new_subscription_and_skips_unchanged_push(self):
+        workflow = (SCRIPT.parents[1] / ".github/workflows/build-bundle.yml").read_text()
+        block = textwrap.dedent(workflow.split("run: |\n", 1)[1])
+        # Intercept only the external push; staging and commit use real temporary Git.
+        push_boundary = '''
+        git() {
+          if [[ "$1" == push ]]; then
+            printf '%s\\n' "$*" >> push-trace.txt
+          else
+            command git "$@"
+          fi
+        }
+        '''
+        source = {"bookSourceName": "测试", "bookSourceUrl": "https://example.invalid"}
+        self.write_source("a.json", [source])
+        self.git("add", "sources/a.json")
+        self.git("commit", "--quiet", "-m", "Add source")
+        self.assertEqual(self.run_builder().returncode, 0)
+        command = textwrap.dedent(push_boundary) + block
+        commits = []
+        for run in range(2):
+            self.assertEqual(self.run_builder().returncode, 0)
+            result = subprocess.run(["bash", "-c", command], cwd=self.root,
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            if run == 0:
+                changed = self.git("show", "--format=", "--name-only", "HEAD").splitlines()
+                self.assertEqual(changed, ["sources/all.json", "subscription/catalog.json",
+                                           "subscription/source.json"])
+            commits.append(self.git("rev-parse", "HEAD"))
+            self.assertEqual((self.root / "push-trace.txt").read_text(), "push origin HEAD:main\n")
+        self.assertEqual(commits[0], commits[1])
 
     def test_no_individual_sources_generates_empty_array(self):
         self.bundle.write_text("[]", encoding="utf-8")

@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
-"""Build the Legado batch-import JSON from individual source files."""
+"""Build the batch import and Legado subscription from canonical source files."""
 
+import hashlib
+from datetime import datetime
+from html import escape
 import json
 from pathlib import Path
-from urllib.parse import urlsplit
+import subprocess
+from urllib.parse import quote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES_DIR = ROOT / "sources"
 BUNDLE_PATH = SOURCES_DIR / "all.json"
+SUBSCRIPTION_DIR = ROOT / "subscription"
+RAW_ROOT = "https://raw.githubusercontent.com/Einck0/LegadoSource/main"
+REPOSITORY = "https://github.com/Einck0/LegadoSource"
+CATALOG_URL = f"{RAW_ROOT}/subscription/catalog.json"
 
 
-def main() -> None:
-    """Validate individual files before replacing the generated collection."""
+def read_sources() -> list[tuple[Path, dict]]:
+    """Validate all inputs before any generated file is replaced."""
     sources = []
     seen_urls = set()
     for path in sorted(SOURCES_DIR.glob("*.json")):
@@ -35,12 +43,120 @@ def main() -> None:
             raise ValueError(f"{path}: bookSourceUrl must be an HTTP(S) URL")
         if url in seen_urls:
             raise ValueError(f"{path}: duplicate bookSourceUrl: {url}")
+        for field in ("bookSourceComment", "bookSourceGroup"):
+            if field in source and not isinstance(source[field], str):
+                raise ValueError(f"{path}: {field} must be a string")
+        if "lastUpdateTime" in source:
+            timestamp = source["lastUpdateTime"]
+            if type(timestamp) is not int or timestamp < 0:
+                raise ValueError(f"{path}: lastUpdateTime must be a non-negative integer")
         seen_urls.add(url)
-        sources.append(source)
-    BUNDLE_PATH.write_text(
-        json.dumps(sources, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+        sources.append((path, source))
+    return sources
+
+
+def import_link(raw_url: str, label: str) -> str:
+    """Encode the URL as one src parameter, then escape the HTML attribute."""
+    url = "legado://import/bookSource?src=" + quote(raw_url, safe="")
+    return f'<p><a href="{escape(url, quote=True)}">{escape(label)}</a></p>'
+
+
+def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[list, dict]:
+    """Keep complete, escaped article bodies in the catalog, not raw HTML pages."""
+    items = []
+    commit_times = []
+    batch_url = f"{RAW_ROOT}/sources/all.json"
+    for path, source in sources:
+        relative = path.relative_to(ROOT).as_posix()
+        raw_url = f"{RAW_ROOT}/{quote(relative, safe='/')}"
+        history_url = f"{REPOSITORY}/commits/main/{quote(relative, safe='/')}"
+        committed = subprocess.run(
+            ["git", "--literal-pathspecs", "log", "-1", "--format=%cI", "--", relative],
+            cwd=ROOT, check=True, capture_output=True, text=True, timeout=10,
+        ).stdout.strip()
+        if committed:
+            commit_times.append(committed)
+        updated = committed or "尚无提交记录"
+        version = hashlib.sha256(
+            json.dumps(source, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()[:12]
+        name = escape(source["bookSourceName"])
+        comment = escape(source.get("bookSourceComment") or "未提供书源简介。")
+        group = escape(source.get("bookSourceGroup") or "未分组")
+        declared = source.get("lastUpdateTime", 0)
+        declared_text = f"{declared}（Unix 毫秒）" if declared else "未声明"
+        html = (
+            f"<h1>{name}</h1>"
+            + import_link(raw_url, "单独导入此书源")
+            + import_link(batch_url, "全部导入仓库书源")
+            + f'<p>分组：{group}</p><p style="white-space:pre-wrap">{comment}</p>'
+            + f"<p>文件最近提交：{escape(updated)}</p>"
+            + f"<p>规则版本：{version}</p><p>源声明更新时间：{declared_text}</p>"
+            + f"<p>书源标识：{escape(source['bookSourceUrl'])}</p>"
+            + f'<p><a href="{escape(history_url, quote=True)}">查看文件更新记录</a></p>'
+            + f"<p>网络导入原始地址（也可复制到书源管理）：</p><p>{escape(raw_url)}</p>"
+            + "<p>点击导入只会打开确认界面；请自行勾选并确认。订阅刷新不会自动覆盖已导入规则。"
+            + "规则结构校验不代表网站可用；尚未完成 Legado 真机验收。</p>"
+        )
+        items.append({
+            "title": source["bookSourceName"],
+            "link": raw_url,
+            "updated": updated,
+            # AnalyzeRule.getString unescapes HTML4 once before WebView rendering.
+            "description": escape(html, quote=False),
+        })
+    bundle_version = hashlib.sha256(bundle.encode("utf-8")).hexdigest()[:12]
+    overview = (
+        "<h1>LegadoSource · 全部导入</h1>"
+        + f"<p>当前收录 {len(sources)} 个书源。列表按独立文件名排序。</p>"
+        + import_link(batch_url, "全部导入仓库书源")
+        + f"<p>集合版本：{bundle_version}</p>"
+        + f"<p>网络导入原始地址：</p><p>{batch_url}</p>"
+        + "<p>返回列表可逐个查看简介、文件最近提交和规则版本，并单独导入。"
+        + "新增、修改、删除书源后由 CI 自动同步；在阅读中刷新本订阅即可获取新列表。"
+        + "删除条目不会删除你已导入的书源；刷新不会后台覆盖规则，导入仍需手动确认。</p>"
+        + f'<p><a href="{REPOSITORY}/commits/main/sources">查看仓库书源更新记录</a></p>'
     )
+    items.insert(0, {
+        "title": "全部导入 · LegadoSource",
+        "link": batch_url,
+        "updated": max(commit_times, key=datetime.fromisoformat, default="尚无书源提交记录"),
+        "description": escape(overview, quote=False),
+    })
+    rule = {
+        "sourceUrl": CATALOG_URL,
+        "sourceName": "LegadoSource · 书源目录",
+        "sourceGroup": "书源仓库",
+        "sourceComment": "浏览仓库书源、简介和更新信息，点击条目单独或全部导入；不会后台覆盖已导入规则。",
+        "enabled": True,
+        "singleUrl": False,
+        "articleStyle": 0,
+        "ruleArticles": "$.items[*]",
+        "ruleTitle": "$.title",
+        "rulePubDate": "$.updated",
+        "ruleDescription": "$.description",
+        "ruleLink": "$.link",
+        # A non-empty rule enables clearOld on refresh; empty next ends pagination.
+        "ruleNextPage": "$.next",
+        "enableJs": False,
+        "loadWithBaseUrl": True,
+    }
+    return [rule], {"items": items, "next": ""}
+
+
+def main() -> None:
+    """Generate all artifacts from the same validated, deterministically ordered set."""
+    sources = read_sources()
+    bundle = json.dumps([source for _, source in sources], ensure_ascii=False, indent=2) + "\n"
+    rule, catalog = build_subscription(sources, bundle)
+    outputs = {
+        BUNDLE_PATH: bundle,
+        SUBSCRIPTION_DIR / "source.json": json.dumps(rule, ensure_ascii=False, indent=2) + "\n",
+        SUBSCRIPTION_DIR / "catalog.json": json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
+    }
+    SUBSCRIPTION_DIR.mkdir(exist_ok=True)
+    for path, content in outputs.items():
+        path.write_text(content, encoding="utf-8")
 
 
 if __name__ == "__main__":

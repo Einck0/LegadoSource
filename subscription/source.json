@@ -1,0 +1,19 @@
+[
+  {
+    "sourceUrl": "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json",
+    "sourceName": "LegadoSource · 书源目录",
+    "sourceGroup": "书源仓库",
+    "sourceComment": "浏览仓库书源、简介和更新信息，点击条目单独或全部导入；不会后台覆盖已导入规则。",
+    "enabled": true,
+    "singleUrl": false,
+    "articleStyle": 0,
+    "ruleArticles": "$.items[*]",
+    "ruleTitle": "$.title",
+    "rulePubDate": "$.updated",
+    "ruleDescription": "$.description",
+    "ruleLink": "$.link",
+    "ruleNextPage": "$.next",
+    "enableJs": false,
+    "loadWithBaseUrl": true
+  }
+]

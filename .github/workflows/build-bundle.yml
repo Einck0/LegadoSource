@@ -27,23 +27,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0 # Per-source last commit dates need complete history.
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Test generator
         run: python3 -m unittest discover -s tests -v
-      - name: Generate bundle
+      - name: Generate bundle and subscription
         run: python3 scripts/build-bundle.py
-      - name: Commit and push bundle if changed
+      - name: Commit and push generated files if changed
         shell: bash
         run: |
           set -euo pipefail
-          if git diff --quiet -- sources/all.json; then
-            echo "Bundle is already up to date."
+          git add -- sources/all.json subscription/source.json subscription/catalog.json
+          if git diff --cached --quiet; then
+            echo "Bundle and subscription are already up to date."
             exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- sources/all.json
-          git commit -m "chore: regenerate source bundle"
+          git commit -m "chore: regenerate source bundle and subscription"
           git push origin HEAD:main

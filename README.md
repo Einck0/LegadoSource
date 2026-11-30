@@ -1,69 +1,81 @@
 # LegadoSource · 阅读书源集合
 
-本仓库按统一规范维护 Legado（阅读）书源：**一个书源一个 JSON 文件，所有独立源统一放在 `sources/` 目录，并统一使用只含一个书源对象的 JSON 数组格式**。独立源是唯一维护副本，GitHub Actions 自动生成批量导入文件，不手工维护重复规则。
+独立书源只维护在 `sources/*.json`（每个文件是只含一个书源对象的 JSON 数组）。同一个生成器从这些文件生成批量导入集合和「阅读 → 订阅」的仓库目录，无需手工维护第二份书源清单。
 
-## 当前书源
+## 添加仓库订阅（推荐）
 
-| 书源 | 类型 | 单独导入 | 状态 |
-| --- | --- | --- | --- |
-| kakuyomu | 小说（`bookSourceType: 0`） | [`sources/kakuyomu.json`](https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/kakuyomu.json) | 规则已规范化；尚未完成 Legado 客户端真机导入、登录和阅读验证 |
+在 Legado（阅读）进入「订阅 → 订阅源管理 → 右上角 ⋮ → 网络导入」，粘贴下面的**订阅规则地址**，勾选并确认添加：
 
-MangaHub 已从仓库移除：当前站点对命令行请求返回 HTTP 403，浏览器访问停留在 Cloudflare 安全验证页，无法稳定完成搜索、详情、目录和正文图片链路验证。后续如果站点恢复可用，应作为新源重新评估，不直接恢复旧规则。
+```text
+https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/source.json
+```
 
-## 批量导入
+返回「订阅」，打开 **LegadoSource · 书源目录**：
 
-按照[官方网络导入说明](https://gedoor.github.io/docs/get-started-quickly/add-sources)，在 Legado 中进入「我的 → 书源管理 → 右上角 ⋮ → 网络导入」，粘贴下面的集合地址并确定，加载完成后勾选书源确认导入：
+- 第一条「全部导入」提供仓库全部书源的导入入口。
+- 其余条目是当前独立书源，打开可查看简介、分组、文件最近提交时间、规则版本和更新记录，并点击「单独导入此书源」。每条详情也有「全部导入」入口。
+- 点击导入会打开阅读的书源选择/确认界面；需要手动勾选并确认。**订阅只是浏览和获取书源的入口，不会后台覆盖、更新或删除已导入规则。**
+- 仓库的书源新增、修改、删除合入 `main` 并完成 CI 后，在阅读的目录列表中下拉刷新即可获取新展示。删除源会从刷新后的目录消失，但不会删除你已导入的源；已收藏的旧条目也不在仓库控制范围内。
+- 菜单文字可能因阅读版本不同而异。需能访问 `raw.githubusercontent.com`；没有 Pages、服务器或额外服务需要启用。
 
-[`sources/all.json`](https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json)
+`subscription/source.json` 是订阅规则；[`subscription/catalog.json`](https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json) 是自动生成的目录及内嵌条目正文数据。不要把目录数据地址当成书源或订阅规则来网络导入。订阅规则本身将来改变时，需要重新导入规则；普通书源变更只需刷新列表。
 
-也可以复制原始地址：
+## 不添加订阅，直接导入书源
+
+在「我的 → 书源管理 → 右上角 ⋮ → 网络导入」粘贴批量文件地址，加载后勾选并确认：
 
 ```text
 https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json
 ```
 
-批量文件包含当前仓库全部收录书源。维护时只需修改、添加或删除 `sources/` 下的独立源文件；变更合入 `main` 后，GitHub Actions 会自动校验并生成 `sources/all.json`，仅在集合内容变化时由机器人提交回 `main`。无需手动生成或提交集合，等待工作流成功后即可使用上述固定地址。
-
-工作流也可在仓库的 Actions → Build source bundle → Run workflow 中选择 `main` 手动运行。仓库需允许 Actions 写入仓库内容，且 `main` 的分支保护或规则集需允许该机器人提交；若被策略拦截，工作流会失败，不会绕过规则或强制推送。生成期间如有其他提交抢先更新 `main`，普通推送会安全拒绝；等待后续自动运行或手动重跑即可。
-
-## 单独导入
-
-使用相同的「网络导入」入口，粘贴对应源的 raw 地址：
+仅导入一个书源时，使用 `sources/` 中对应独立文件的 raw 地址。**当前完整目录以自动生成的订阅列表及 [`sources/`](sources/) 为准**，README 不重复维护书源表。例如：
 
 ```text
 https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/kakuyomu.json
 ```
 
-单独导入适合只使用某一个网站，批量导入适合一次加入仓库内全部书源。
+## 更新信息与验证边界
 
-## 目录结构
+- 文件最近提交时间来自 Git 历史（CI 拉取完整历史），不是生成时的当前时间；尚未提交的新增文件明确显示「尚无提交记录」。本地未提交修改仍显示该文件上一次提交时间。
+- 规则版本取当前源对象的确定性摘要；即使源声明的 `lastUpdateTime` 为 `0`，规则修改也会改变版本。摘要用于展示变更，不作为执行或导入门禁。集合版本同样反映当前全部源内容，包括新增和删除。
+- 源内 `lastUpdateTime` 仅按原值展示（Unix 毫秒；缺失或 `0` 表示未声明），不擅自改写源规则来制造更新提示。已导入源是否被默认勾选由阅读自身比较逻辑决定，必要时手动勾选。
+- 当前仅完成生成器、协议字段、导入链接和安全转义的本地验证及官方历史源码消费链核对；**未完成 Legado Android 真机订阅导入、正文展示和点击导入验收**。JSON 校验不等于站点可用，也不等于登录或真实阅读验证。
+- Kakuyomu 用户反馈：阅读内官方登录页出现站点自身的 403 风控提示；尚未解决，不能据此断言全站永久不可用。不要反复尝试登录触发更多请求。源使用官方页面和 CookieJar；不绕过付费、登录限制、验证码或风控，不批量下载或转载作品。
+- MangaHub 已移除；此前访问受 Cloudflare 验证阻挡，未完成核心链路验证，不作为当前收录源。
+
+## 自动生成与维护
 
 ```text
 .
-├── .github/workflows/
-│   └── build-bundle.yml # 合入 main 后生成并提交集合
-├── README.md
-├── scripts/
-│   └── build-bundle.py  # CI 调用的确定性生成器
-├── tests/
-│   └── test_build_bundle.py
-└── sources/
-    ├── all.json         # 自动生成的批量导入集合
-    └── kakuyomu.json    # 独立书源，唯一维护副本
+├── .github/workflows/build-bundle.yml
+├── scripts/build-bundle.py
+├── tests/test_build_bundle.py
+├── sources/
+│   ├── all.json                 # 自动生成：全部书源
+│   └── kakuyomu.json            # 独立源：唯一规则维护副本
+└── subscription/
+    ├── source.json              # 自动生成：阅读订阅规则
+    └── catalog.json             # 自动生成：目录与内嵌详情
 ```
 
-## 维护规范
+维护时只需修改、添加或删除 `sources/` 中的独立文件。GitHub Actions 的 **Build source bundle** 工作流在相关变更合入 `main` 后运行测试、生成集合及订阅数据，仅在产物变化时由机器人提交回 `main`。生成器不联网，不需要手工修改生成文件或 README 清单。也可在 Actions 中选择 `main` 手动运行。
 
-- 每个独立源必须放在 `sources/` 下，使用只含一个书源对象的 JSON 数组
-- `bookSourceName` 必须为非空字符串，`bookSourceUrl` 必须为 HTTP(S) URL，独立源之间不得重复 URL
-- `sources/all.json` 是生成文件，源规则只在对应的独立 JSON 中维护；新增或删除源时同步更新上方索引
-- CI 按独立文件名排序生成集合；结构校验失败时不会改写已有集合
-- 书源规则依赖目标网站页面结构；JSON 结构校验和生成器测试不代表网站可用，也不等于 Legado 客户端导入或真实阅读验证
-- Kakuyomu 登录通过官方页面和 CookieJar 完成；不要绕过付费、登录限制、验证码或风控，也不要批量下载或转载作品内容
+安全边界保持不变：仅 `main` 的推送/手动运行具备仓库内容写权限，没有 PR 写 token；需要仓库与分支策略允许机器人普通提交。若生成期间其他提交抢先更新 `main`，普通 push 会拒绝，不 force push、不绕过分支保护；等待后续运行或手动重跑。
 
-如需开发生成器，可在仓库根目录本地复现 CI 检查（普通书源维护不需要执行）：
+输入要求：
+
+- 每个独立源都是只含一个对象的 JSON 数组，文件名决定目录顺序。
+- `bookSourceName` 为非空字符串，`bookSourceUrl` 为 HTTP(S) URL，源之间不得重复 URL。
+- 若提供 `bookSourceComment`、`bookSourceGroup`，必须为字符串；若提供 `lastUpdateTime`，必须为非负整数。
+- 所有输入通过校验且元数据生成完成后才写出产物；输入错误不会改写现有生成文件。
+
+本地复验（Python 3.12+ 标准库与 Git；测试只创建隔离的临时仓库，不访问站点）：
 
 ```bash
 python3 -m unittest discover -s tests -v
 python3 scripts/build-bundle.py
+# 再运行生成器应没有新增内容变化
+git diff --check
 ```
+
+协议选择、官方历史源码证据和待真机检查项见 [订阅实现说明](docs/subscription.md)。
