@@ -39,6 +39,8 @@ https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/kakuyomu.json
 - 文件最近提交时间来自 Git 历史（CI 拉取完整历史），不是生成时的当前时间；尚未提交的新增文件明确显示「尚无提交记录」。本地未提交修改仍显示该文件上一次提交时间。
 - 规则版本取当前源对象的确定性摘要；即使源声明的 `lastUpdateTime` 为 `0`，规则修改也会改变版本。摘要用于展示变更，不作为执行或导入门禁。集合版本同样反映当前全部源内容，包括新增和删除。
 - 源内 `lastUpdateTime` 仅按原值展示（Unix 毫秒；缺失或 `0` 表示未声明），不擅自改写源规则来制造更新提示。已导入源是否被默认勾选由阅读自身比较逻辑决定，必要时手动勾选。
+- Kakuyomu 目录将站点每章 `publishedAt` 按日本时间（JST，UTC+09:00）换算为日期，显示为 `原章节名（YYYY-MM-DD）`；它是发布日期，不是最近编辑时间。缺失或无效日期只显示原名，不移除章节或更改顺序、URL。已导入旧版书源时，需要从订阅条目或网络导入入口重新导入并确认更新，再刷新该书的目录；仅刷新仓库订阅不会替换已导入规则或缓存目录。
+- Kakuyomu 日期规则在隔离 Rhino 1.8.1/Java 17 中验证了保存页面的 436 章及转义、跨日、时区偏移、缺失/无效日期夹具，检查完整最终标题和原 URL/顺序；仓库 Python 离线测试仅保护规则语法和条目捕获，不执行 JavaScript，也不代表 Android 显示验收。
 - 当前仅完成生成器、协议字段、导入链接和安全转义的本地验证及官方历史源码消费链核对；**未完成 Legado Android 真机订阅导入、正文展示和点击导入验收**。JSON 校验不等于站点可用，也不等于登录或真实阅读验证。
 - Kakuyomu 用户实测：阅读内官方登录页曾出现站点自身的 403 风控提示，随后在未修改书源登录配置的情况下恢复登录；当时的触发原因尚未确定，不能据此断言全站失效或某项配置已被修复。遇到拦截时避免连续重试。源保留官方页面和 CookieJar；不绕过付费、登录限制、验证码或风控，不批量下载或转载作品。
 - MangaHub 已移除；此前访问受 Cloudflare 验证阻挡，未完成核心链路验证，不作为当前收录源。
@@ -51,7 +53,7 @@ https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/kakuyomu.json
 ├── scripts/build-bundle.py
 ├── tests/
 │   ├── test_build_bundle.py
-│   └── test_source_rules.py      # 书源规则语法回归，不替代阅读引擎验收
+│   └── test_source_rules.py      # 离线语法/条目捕获回归，不执行 JS 或替代引擎验收
 ├── sources/
 │   ├── all.json                 # 自动生成：全部书源
 │   └── kakuyomu.json            # 独立源：唯一规则维护副本
