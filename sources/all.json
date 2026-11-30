@@ -12,7 +12,7 @@
     "enabledExplore": false,
     "exploreUrl": "",
     "header": "{\n  \"User-Agent\": \"Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36\",\n  \"Accept-Language\": \"ja-JP,ja;q=0.9,en;q=0.8\"\n}",
-    "lastUpdateTime": 0,
+    "lastUpdateTime": 1796024602451,
     "loginCheckJs": "",
     "loginUi": "",
     "loginUrl": "https://kakuyomu.jp/auth/login",
@@ -34,14 +34,14 @@
     },
     "ruleExplore": {},
     "ruleSearch": {
-      "author": "./h3//a[starts-with(@href, '/users/')][1]/text()",
+      "author": "@XPath:./h3//a[starts-with(@href, '/users/')][1]/text()",
       "bookList": "//h3[.//a[starts-with(@href, '/works/')]]/..",
-      "bookUrl": "./h3//a[starts-with(@href, '/works/')][1]/@href",
+      "bookUrl": "@XPath:./h3//a[starts-with(@href, '/works/')][1]/@href",
       "coverUrl": "",
-      "intro": "./a[starts-with(@href, '/works/')][1]",
-      "kind": "./div//a[contains(@href, '/genres/')][1]/text()",
+      "intro": "@XPath:./a[starts-with(@href, '/works/')][1]",
+      "kind": "@XPath:./div//a[contains(@href, '/genres/')][1]/text()",
       "lastChapter": "",
-      "name": "./h3//a[starts-with(@href, '/works/')][1]/text()",
+      "name": "@XPath:./h3//a[starts-with(@href, '/works/')][1]/text()",
       "wordCount": ""
     },
     "ruleToc": {
