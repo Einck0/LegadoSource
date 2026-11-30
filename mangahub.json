@@ -15,11 +15,11 @@
     "lastUpdateTime": 0,
     "loginUrl": "",
     "ruleBookInfo": {
-      "author": "div:contains(Author) span::text",
+      "author": "span:contains(Author) + span::text",
       "coverUrl": "._4RcEi img::attr(src)",
-      "intro": "",
+      "intro": ".ZyMp7::text",
       "kind": "._3Czbn a::text",
-      "lastChapter": "div:contains(Latest) a::text",
+      "lastChapter": "span:contains(Latest) + span a::text",
       "name": "._3xnDj::text"
     },
     "ruleContent": {
@@ -35,7 +35,7 @@
     },
     "ruleToc": {
       "chapterList": ".MWqeC .list-group-item",
-      "chapterName": "._3pfyN span:last-child::text",
+      "chapterName": "._3pfyN ._8Qtbo::text",
       "chapterUrl": "._3pfyN::attr(href)"
     },
     "searchUrl": "/search?q={{key}}",
