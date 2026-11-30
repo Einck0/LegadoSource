@@ -49,7 +49,9 @@ https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/kakuyomu.json
 .
 ├── .github/workflows/build-bundle.yml
 ├── scripts/build-bundle.py
-├── tests/test_build_bundle.py
+├── tests/
+│   ├── test_build_bundle.py
+│   └── test_source_rules.py      # 书源规则语法回归，不替代阅读引擎验收
 ├── sources/
 │   ├── all.json                 # 自动生成：全部书源
 │   └── kakuyomu.json            # 独立源：唯一规则维护副本

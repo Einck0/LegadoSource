@@ -7,7 +7,7 @@ on:
       - 'sources/*.json'
       - '!sources/all.json'
       - 'scripts/build-bundle.py'
-      - 'tests/test_build_bundle.py'
+      - 'tests/*.py'
       - '.github/workflows/build-bundle.yml'
   workflow_dispatch:
 
