@@ -60,6 +60,17 @@ class TranslationContractTests(unittest.TestCase):
         self.assertNotIn("sk-", json.dumps(self.source, ensure_ascii=False))
         self.assertNotIn("Authorization", self.source["header"])
 
+    def test_protocol_is_text_ids_not_html_or_line_echo(self):
+        library = self.source["jsLib"]
+        for required in (
+            "Each object has an integer id and a text string",
+            "Output only a valid JSON array",
+            "JSON.stringify(batch)", "node.childNodes()", "node.getWholeText()",
+        ):
+            self.assertIn(required, library)
+        for removed in ("restoreLayout", "original.rows.length", "⟦LGS", "function layout("):
+            self.assertNotIn(removed, library)
+
     def test_saved_javascript_behavior(self):
         node = shutil.which("node")
         if node is None:
@@ -71,7 +82,14 @@ class TranslationContractTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(result.stdout)
         self.assertTrue(report["pass"])
-        self.assertGreaterEqual(len(report["checks"]), 20)
+        self.assertIn(
+            "quality blind spot: missing sentence inside same ID is NOT mechanically detectable",
+            report["checks"],
+        )
+        self.assertIn(
+            "later batch failure never returns or calls caller save, and never retries",
+            report["checks"],
+        )
 
 
 if __name__ == "__main__":
