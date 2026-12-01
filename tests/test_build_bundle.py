@@ -170,6 +170,7 @@ class BuildBundleTests(unittest.TestCase):
         self.assertEqual(catalog["next"], "")  # Non-empty rule enables snapshot cleanup in Legado.
         self.assertEqual(len(catalog["items"]), 2)
         targets = []
+        rss_targets = []
         for item in catalog["items"]:
             for field in ("title", "link", "description", "updated"):
                 self.assertIsInstance(item[field], str)
@@ -179,12 +180,23 @@ class BuildBundleTests(unittest.TestCase):
             for link in detail.links:
                 parsed = urlsplit(link)
                 if parsed.scheme == "legado":
-                    self.assertEqual((parsed.netloc, parsed.path), ("import", "/bookSource"))
-                    target = parse_qs(parsed.query)["src"][0]
+                    self.assertEqual(parsed.netloc, "import")
+                    self.assertIn(parsed.path, ("/bookSource", "/rssSource"))
+                    query = parse_qs(parsed.query)
+                    self.assertEqual(set(query), {"src"})
+                    self.assertEqual(len(query["src"]), 1)
+                    target = query["src"][0]
                     self.assertEqual(urlsplit(target).netloc, "raw.githubusercontent.com")
                     relative = unquote(urlsplit(target).path.split("/main/", 1)[1])
-                    targets.append(relative)
-                    self.assertEqual(json.loads((self.root / relative).read_text()), [source])
+                    imported = json.loads((self.root / relative).read_text())
+                    if parsed.path == "/rssSource":
+                        rss_targets.append(relative)
+                        self.assertEqual(relative, "subscription/source.json")
+                        self.assertEqual(imported, rules)
+                    else:
+                        targets.append(relative)
+                        self.assertEqual(imported, [source])
+        self.assertEqual(rss_targets, ["subscription/source.json"])
         self.assertEqual(targets.count("sources/all.json"), 2)
         self.assertEqual(targets.count("sources/a 空格&.json"), 1)
         item = catalog["items"][1]
@@ -198,6 +210,41 @@ class BuildBundleTests(unittest.TestCase):
         generated = {p.name: p.read_bytes() for p in self.subscription.iterdir()}
         self.assertEqual(self.run_builder().returncode, 0)
         self.assertEqual({p.name: p.read_bytes() for p in self.subscription.iterdir()}, generated)
+
+    def test_legacy_subscription_finds_self_update_with_and_without_book_sources(self):
+        # Published 088f586's selectors: the update entry needs only new catalog
+        # content, not new installed rules. This is a schema/HTML check, not Android.
+        legacy = {"ruleArticles": "$.items[*]", "ruleTitle": "$.title",
+                  "ruleDescription": "$.description", "ruleLink": "$.link"}
+        stable_key = "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json"
+        rule_url = "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/source.json"
+        for count in (0, 1):
+            with self.subTest(book_sources=count):
+                if count:
+                    self.write_source("one.json", [{"bookSourceName": "测试", "bookSourceUrl": "https://example.invalid"}])
+                result = self.run_builder()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                imported = json.loads((self.subscription / "source.json").read_text())
+                self.assertEqual(len(imported), 1)
+                rule = imported[0]
+                self.assertEqual(rule["sourceUrl"], stable_key)
+                for field, selector in legacy.items():
+                    self.assertEqual(rule[field], selector)
+                item = self.catalog()["items"][0]
+                self.assertIn("更新订阅", item["title"])
+                self.assertEqual(item["link"], "https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json")
+                detail = DetailParser(item["description"])
+                self.assertFalse(detail.active)
+                updates = [link for link in detail.links if urlsplit(link).path == "/rssSource"]
+                self.assertEqual(len(updates), 1)
+                uri = urlsplit(updates[0])
+                self.assertEqual((uri.scheme, uri.netloc), ("legado", "import"))
+                self.assertEqual(parse_qs(uri.query), {"src": [rule_url]})
+                self.assertIn("src=https%3A%2F%2F", updates[0])
+                text = "".join(detail.text)
+                for instruction in ("更新本订阅规则", "勾选", "确认", "取消不会更新"):
+                    self.assertIn(instruction, text)
+                self.assertTrue(any(urlsplit(link).path == "/bookSource" for link in detail.links))
 
     def test_subscription_tracks_add_modify_delete_even_without_declared_time(self):
         first = {"bookSourceName": "甲", "bookSourceUrl": "https://a.example.invalid"}

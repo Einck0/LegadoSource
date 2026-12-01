@@ -45,7 +45,8 @@ class TranslationContractTests(unittest.TestCase):
         library = self.source["jsLib"]
         self.assertIn(subscription_rule()[0]["sourceUrl"], library)
         for required in (
-            "rss.getLoginInfoMap()", "String(source.getVariable())", "function content(html, source)",
+            "new base({", "base.DefaultImpls.getLoginInfo(reader)",
+            "base.DefaultImpls.getLoginInfoMap(reader)", "String(source.getVariable())", "function content(html, source)",
             "if (!enabled(source)) return html", "new Packages.okhttp3.OkHttpClient.Builder()",
             ".followRedirects(false)", ".followSslRedirects(false)",
             ".retryOnConnectionFailure(false)", ".cookieJar(Packages.okhttp3.CookieJar.NO_COOKIES)",
@@ -53,7 +54,7 @@ class TranslationContractTests(unittest.TestCase):
             "response.peekBody(1048577)", "finish_reason !== 'stop'",
         ):
             self.assertIn(required, library)
-        for forbidden in ("java.ajax", "java.connect", "java.log", "getLoginHeader", "putLoginHeader", "cache.put", "setSourceUrl", "getDeclared", "trustAll", "max_completion_tokens"):
+        for forbidden in ("new Packages.io.legado.app.data.entities.RssSource", "SourceHelp", "JavaAdapter", "java.ajax", "java.connect", "java.log", "getLoginHeader", "putLoginHeader", "cache.put", "setSourceUrl", "getDeclared", "trustAll", "max_completion_tokens"):
             self.assertNotIn(forbidden, library)
         # Credentials are read only from native encrypted login info at runtime.
         self.assertNotIn("sk-", json.dumps(self.source, ensure_ascii=False))

@@ -17,6 +17,7 @@ SUBSCRIPTION_DIR = ROOT / "subscription"
 RAW_ROOT = "https://raw.githubusercontent.com/Einck0/LegadoSource/main"
 REPOSITORY = "https://github.com/Einck0/LegadoSource"
 CATALOG_URL = f"{RAW_ROOT}/subscription/catalog.json"
+SUBSCRIPTION_URL = f"{RAW_ROOT}/subscription/source.json"
 
 
 def read_sources() -> list[tuple[Path, dict]]:
@@ -55,9 +56,9 @@ def read_sources() -> list[tuple[Path, dict]]:
     return sources
 
 
-def import_link(raw_url: str, label: str) -> str:
+def import_link(raw_url: str, label: str, source_type: str = "bookSource") -> str:
     """Encode the URL as one src parameter, then escape the HTML attribute."""
-    url = "legado://import/bookSource?src=" + quote(raw_url, safe="")
+    url = f"legado://import/{source_type}?src=" + quote(raw_url, safe="")
     return f'<p><a href="{escape(url, quote=True)}">{escape(label)}</a></p>'
 
 
@@ -107,7 +108,13 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
         })
     bundle_version = hashlib.sha256(bundle.encode("utf-8")).hexdigest()[:12]
     overview = (
-        "<h1>LegadoSource · 全部导入</h1>"
+        "<h1>LegadoSource · 全部导入与订阅更新</h1>"
+        + import_link(SUBSCRIPTION_URL, "更新本订阅规则", "rssSource")
+        + "<p>此入口更新 LegadoSource 订阅规则本身，不是刷新目录或更新书源。"
+        + "打开后请勾选「LegadoSource · 书源目录」并确认；若显示「已有」也需手动勾选。"
+        + "取消不会更新。稳定订阅标识不变，原生翻译配置按该标识保存；请勿先删除订阅。"
+        + "首次添加仍可在订阅源管理中网络导入下方规则地址。</p>"
+        + f"<p>订阅规则原始地址：</p><p>{escape(SUBSCRIPTION_URL)}</p>"
         + f"<p>当前收录 {len(sources)} 个书源。列表按独立文件名排序。</p>"
         + import_link(batch_url, "全部导入仓库书源")
         + f"<p>集合版本：{bundle_version}</p>"
@@ -118,7 +125,7 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
         + f'<p><a href="{REPOSITORY}/commits/main/sources">查看仓库书源更新记录</a></p>'
     )
     items.insert(0, {
-        "title": "全部导入 · LegadoSource",
+        "title": "全部导入 / 更新订阅 · LegadoSource",
         "link": batch_url,
         "updated": max(commit_times, key=datetime.fromisoformat, default="尚无书源提交记录"),
         "description": escape(overview, quote=False),
@@ -127,7 +134,7 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
         "sourceUrl": CATALOG_URL,
         "sourceName": "LegadoSource · 书源目录",
         "sourceGroup": "书源仓库",
-        "sourceComment": "浏览、手动导入书源；登录/配置可填写共享的 url、apiKey、model、maxChars，用于指定书源中文翻译。正文会发送到自填接口，可能产生 API 费用；仅导入可信规则。配置不是网站账号，不会后台覆盖已导入规则。详见仓库 docs/translation.md。",
+        "sourceComment": "目录首条可更新本订阅规则（需勾选确认），也可手动导入书源；登录/配置可填写共享的 url、apiKey、model、maxChars，用于指定书源中文翻译。正文会发送到自填接口，可能产生 API 费用；仅导入可信规则。配置不是网站账号，不会后台覆盖已导入规则。详见仓库 docs/translation.md。",
         "enabled": True,
         "enabledCookieJar": False,
         "loginUi": json.dumps([

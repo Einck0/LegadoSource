@@ -1,14 +1,14 @@
 # 共享中文翻译设置与 Kakuyomu
 
-本功能使用阅读原生的**订阅登录表单作为配置入口**，没有新增账号、代理服务或翻译服务器。先在仓库订阅中保存一次 URL、API Key、Model、最大字符，再由明确启用的 Kakuyomu 书源在获取章节正文时调用 **OpenAI-compatible Chat Completions**，目标语言固定为中文。Wenku8 已是中文，不接入此翻译。
+本功能使用阅读原生的**订阅登录表单作为配置入口**，没有新增账号、代理服务或翻译服务器。在仓库订阅中保存一次 URL、API Key、Model、最大字符后，Kakuyomu 书源在获取章节正文时调用 **OpenAI-compatible Chat Completions**，目标语言固定为中文。Wenku8 已是中文，不接入此翻译。
 
-**默认关闭。** 没有真实 API 凭据的开发验证只覆盖协议、规则、原生引擎与失败行为，不证明任何付费模型的翻译质量。当前使用的客户端版本边界及手机未验收项见文末。
+**Kakuyomu 源变量未设置／留空时默认翻译；显式 `{"translateToChinese":false}` 保留原文。** 更新前请留意：以前靠删除变量关闭翻译的用户，需要改为显式 false；已有配置时，预加载、下载或刷新正文可能发送请求并计费。没有真实 API 凭据的开发验证只覆盖协议、规则、原生引擎与失败行为，不证明任何付费模型的翻译质量。当前使用的客户端版本边界及手机未验收项见文末。
 
 ## 1. 先更新订阅规则和书源
 
 以下为代码发布后的手机操作。本地实现、Git 提交、远端生成发布和手机导入是不同阶段；只刷新旧订阅列表不会把本地代码送到手机。
 
-1. 在「订阅 → 订阅源管理 → ⋮ → 网络导入」重新导入仓库订阅规则，勾选已有的 **LegadoSource · 书源目录** 并确认更新：
+1. 已安装仓库订阅时，先下拉刷新目录，在首条「全部导入 / 更新订阅」中点击「更新本订阅规则」，手动勾选已有的 **LegadoSource · 书源目录** 并确认。也可在「订阅 → 订阅源管理 → ⋮ → 网络导入」导入以下规则地址并勾选更新：
 
    ```text
    https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/source.json
@@ -38,27 +38,25 @@
 点右上角确认保存。保存和校验本身不调用模型、不花 API 费用。阅读原生先把输入加密保存，再执行校验；**校验失败不会自动恢复上一次有效配置**，需改正后重新确认。
 
 - 配置按稳定的订阅身份 `https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json` 保存；它是内部命名空间，不是应该网络导入的地址。
-- 订阅自身和 Kakuyomu 的 `source.put/get` 是隔离的，不靠同名普通变量共享。Kakuyomu 每次获取正文时新读取订阅的原生加密登录信息，因此修改、清除后不会继续使用脚本闭包中缓存的旧 Key。
+- 订阅自身和 Kakuyomu 的 `source.put/get` 是隔离的，不靠同名普通变量共享。Kakuyomu 每次获取正文时按上述稳定身份调用 `BaseSource` 的原生加密登录信息接口，不再构造带固定参数个数的 `RssSource`，也不查询数据库；因此修改、清除后不会继续使用脚本闭包中缓存的旧 Key。读取为空时无法区分未保存、原生读取／解密失败等原因，不把它报成确定的「订阅未安装」。
 - 不要把 Key 写入书源 HTTP header、书源变量、`jsLib`、JSON 文件或 Git；它不需要随规则导出。也不要选择「登录头」保存 API Key。
 - 清除配置：点表单中的「清除已保存的翻译配置（关闭窗口后重新打开）」，然后**直接退出窗口，不再点确认**，重新打开确认输入框为空。否则窗口里尚未清除的文本可能被确认按钮再次保存。也可清空全部四个输入框后确认。仅删「登录头」不等于清除本配置。
 
-## 3. 只对 Kakuyomu 启用，随时关闭
+## 3. Kakuyomu 默认翻译，显式关闭保留原文
 
-在「书源管理」进入 Kakuyomu 的编辑页，点菜单中的「设置源变量」，填入：
+在「书源管理」进入 Kakuyomu 的编辑页，点菜单中的「设置源变量」。也有版本在书籍详情菜单里提供「源变量」入口。
 
-```json
-{"translateToChinese":true}
-```
+- **未设置变量或整个变量为空字符串：默认翻译。** 也可显式填入 `{"translateToChinese":true}`。
+- **关闭并保留原文：** 填入以下 JSON，再确认。关闭时在读取订阅凭据之前直接返回原文，不发 API 请求；即使未配置订阅也可以阅读原文。
 
-确认。也有版本在书籍详情菜单里提供「源变量」入口。**不要修改「登录 UI」或「登录地址」来开关翻译，不要把 Key 填到源变量。**
+  ```json
+  {"translateToChinese":false}
+  ```
 
-关闭时删除整个源变量，或改为：
+- **其他已设置的有效 JSON：** 为避免旧配置意外触发请求，保持严格布尔判断，只有字段 `translateToChinese` 的值为布尔 `true` 才翻译。`{}`、`null`、缺字段、字符串 `"true"`、数字 `1` 等均不启用；建议使用明确的 true/false 对象。
+- 无效 JSON（包括只填空格）显示明确错误，改为上面的 false 对象可关闭。**删除变量会恢复默认翻译，不再是关闭操作。**
 
-```json
-{"translateToChinese":false}
-```
-
-只有 JSON 布尔值 `true` 启用，字符串 `"true"` 不启用。无变量/关闭时直接返回原文，不读取订阅凭据，也不发 API 请求。变量不是有效 JSON 时会显示明确错误，删除变量即可恢复原文。其他源不会因保存了共享配置而自动启用翻译。
+**不要修改「登录 UI」或「登录地址」来开关翻译，不要把 Key 填到源变量。** 其他源不会因保存了共享配置而自动启用翻译。
 
 **缓存不会自动失效。** 启用、关闭、改模型或改配置后，需要在阅读的阅读页菜单刷新/重新加载当前章节；对已经下载的正文，先用该版本提供的「清除正文缓存／删除已下载内容」再重新读取。仅刷新书籍目录或仓库订阅不会重新翻译已缓存正文。注意清理的是目标书籍正文，不要误删书架或全 App 数据。已存在的旧缓存可能仍能显示；它不是新请求成功的证明。
 
@@ -69,14 +67,15 @@
 - 空白或只有格式标记的片段不请求模型。每个非空请求只发送系统提示词与本次原文，不发送站点 Cookie、专用头、账号或上一章正文。未接入大型记忆/外部术语库；每次请求保留用户提供的完整六条提示词，首句固定为 `Translate the source text into Chinese.`。术语、人物名、语义和文风质量仍需实际模型与人工阅读检查，不能由协议成功保证。
 - API 使用全新独立的 OkHttp 客户端，默认 TLS 验证、`NO_COOKIES`，不继承阅读站点 HTTP 帮助器或其 headers/interceptors。只对用户的完整端点发送 `Authorization: Bearer …`。不跟随任何重定向，也不自动重试；连 `503 + Retry-After: 0` 的 OkHttp 特殊重放都在网络拦截器中阻止。端点返回 3xx 时请自己核实并填写正确最终地址，不能靠跳转传递 Key。
 - 每次调用总超时 60 秒，响应最多 1 MiB。只接受单个 `choices` 的非空字符串正文且 `finish_reason=stop`，拒绝空回复、拒绝消息、`length`/`content_filter` 等未完整结束、无效 JSON、超大回复、格式标记丢失/新增/重排、行结构改变或增删原有代码围栏等异常。原文自带的代码围栏数量保持一致时允许通过，不会一概拒绝含反引号的章节。没有把“最大字符”偷换成 `max_completion_tokens`，也没有强设输出 token 上限；若服务商默认输出预算太低，调小 `maxChars` 或调整服务商配置。
-- 错误会以 **「中文翻译失败：…」** 抛给阅读正文加载界面，不返回“看似成功的中文”或原文兜底。只在全部片段完成后返回给原生 `BookContent` 保存；中途失败不保存半译章。重试会从本章开始，已成功但未保存的片段也可能再次计费。若不愿再请求，先关闭变量再刷新原文。
+- 错误会以 **「中文翻译失败：…」** 抛给阅读正文加载界面，不返回“看似成功的中文”或原文兜底。只在全部片段完成后返回给原生 `BookContent` 保存；中途失败不保存半译章。重试会从本章开始，已成功但未保存的片段也可能再次计费。若不愿再请求，先设为 `{"translateToChinese":false}` 再刷新原文。
+- 「未保存或读不到翻译配置」表示原生接口返回空：请在同身份的 LegadoSource 订阅登录中填写／重新保存四项设置；没有订阅时先导入。仅缺字段时会提示填写具体必填项。「无法调用原生翻译配置接口」表示接口调用异常，不含原异常细节；确认已更新书源仍失败时，反馈「关于阅读」中的版本号及发行渠道即可，不要发送 Key。它不等于认定客户端太旧。
 - 对网络异常只生成受控错误，不打印/拼接原异常、URL、Authorization 或原始服务商响应。HTTP 错误只报告状态码。截图/反馈时仍请自行检查并遮盖个人信息，勿提交 Key、Cookie 或正文全文。
 
 **原生显示限制：** 探针确认翻译返回前的 HTML 保留原段落、空段、强调、ruby、列表等标签；固定版阅读随后执行的原生 `HtmlFormatter` 会去掉行内强调、折叠空段并转成其阅读排版。这同样是关闭翻译时的客户端行为，本功能没有改造客户端排版。不能把中间 HTML 保留误称为真机保留所有视觉格式。
 
 ## 5. 费用、隐私与信任范围
 
-启用后章节正文会发送给你配置的 API 服务商；由其服务条款、日志/保留政策和计费规则约束。多段、长章及失败重试可能产生多次请求，每次都带完整提示词；输入/输出通常均计费。阅读本身的预加载、下载或刷新也可能触发翻译，**本规则没有预算限额、付费确认弹窗或自动成本估算**。先关闭预加载/批量下载、用少量章节确认配置和服务商账单，不要默认批量翻译。
+默认开启或显式启用时，章节正文会发送给你配置的 API 服务商；由其服务条款、日志/保留政策和计费规则约束。多段、长章及失败重试可能产生多次请求，每次都带完整提示词；输入/输出通常均计费。阅读本身的预加载、下载或刷新也可能触发翻译，**本规则没有预算限额、付费确认弹窗或自动成本估算**。先关闭预加载/批量下载、用少量章节确认配置和服务商账单，不要默认批量翻译。
 
 配置由阅读的原生 `putLoginInfo/getLoginInfoMap` 使用设备标识派生的 AES 存储，不进入本仓库公开规则与普通变量；但这**不是书源间的访问控制 ACL，也不是密钥保险箱**。同 App 内的其他不可信脚本可能调用相同原生接口读取这个命名空间；只导入可信书源/订阅，保护设备和 App 数据备份。不要将“加密保存”理解为对所有已导入规则保密。
 
@@ -86,12 +85,19 @@
 
 本地已经执行：
 
-- 原生 Rhino 1.8.1 沙箱、`NativeBaseSource`、35 参数 `RssSource` 主构造函数及真实 AES：保存→新书源上下文读取→修改→清除、普通变量命名空间隔离与关闭零读取。没有赋值隐藏 setter、反射、数据库或系统类绕过。
+- 本次读取修复：原生 Rhino 1.8.1 沙箱、`NativeBaseSource`、完整原样 `BaseSource`/AES 及正文消费链，改为 `new BaseSource({getKey, getLoginInfo})`，显式调用公开 `BaseSource.DefaultImpls.getLoginInfo/getLoginInfoMap`。不再依赖 35 参数实体构造或隐藏 setter，不直接访问 cache、数据库、反射或系统类。
+- 已查固定版发行配置：release 开启 R8；`app/proguard-rules.pro` 的 `-keep class **.data.entities.**{*;}` 保留该接口及嵌套默认桥接。仅公开但未保留名称的 `SourceHelp` 不作为读取入口。Rhino 的 `NativeJavaClass.construct` 在 Android/Dalvik 使用接口代理，未实现的默认方法会返回空；负对照已复现，当前显式桥接不依赖它自动继承默认实现。
+- 本次在宿主 JVM 中选择**原样 Rhino 的 Android 接口代理分支**，复用下述完整原生组件并增量编译新探针：14 项可信 TLS 路径和 1 项不可信 TLS 路径通过。原生保存→新书源空变量正文→受控 HTTPS 成功；修改端点/Key/Model 下次生效；清除/未保存零请求并报可操作错误；false/其他旧关闭值零配置读取、零请求且原文相同。另复验 503 不重放、307 不跳转、API 无站点 Cookie/头、凭据不进入错误日志。选择分支不是运行 Android/ART 或发行 APK。
+
+历史未变传输、格式与章界证据（不是本次重跑）：
+
 - 包含完整原样 `AnalyzeRule`、`SharedJsScope`、`BookContent` 的 49 份固定版客户端 Kotlin 文件编译，真实 CSS→独立封闭的共享 jsLib scope→订阅配置→实际 HTTPS loopback→Chat Completions 协议→原生 `HtmlFormatter`→保存顺序；52 项可信 TLS 检查和 1 项不可信证书检查通过。
 - 已保存的公开 Kakuyomu 章节样本经真实正文规则、分片和原生排版后，174 个原 HTML 段落的完整预期内容匹配；该项回环 API 只原样回送，不冒充实际翻译。相邻章哨兵同时覆盖已知与缺失下一章 URL；旧 `//link[@rel='next']/@href` 负对照证实在下一章未知时会尝试串章，新规则均不请求下一章。
 - Unicode、空段、段落顺序、`128`/默认 `2000`/`20000` 上限、超长段回组、空/坏/截断/中途失败、拒绝、格式损坏、HTTP 错误、3xx 同/跨源跳转、503 重放和不可信 TLS。双接收端核验 API 无站点 Cookie/专用头、站点请求无 Key；暴露错误、替身 AppLog 和进程输出无合成 Key。
 
-**没有声称完成：** Android UI 点按、真正 Android `CacheManager` 磁盘持久化、Room/`BookHelp` 真磁盘缓存、设备 WebView 登录、用户 APK、任一真实收费模型或付费 API。原样组件间的 Android/UI/文件缓存依赖使用显式替身；HTTPS/TLS、Rhino、HTML 规则、AES、`BookContent` 控制流则真实执行。模拟回复只是拼接/协议检查，绝非翻译质量或授权证明。真机升级后如 35 参数构造签名或原生接口发生变化，规则会明确失败，需要按该版本重新验证。
+**没有声称完成：** Android UI 点按、真正 Android `CacheManager` 磁盘持久化、Room/`BookHelp` 真磁盘缓存、设备 WebView 登录、R8 后发行 APK/ART、用户实际 APK、任一真实收费模型或付费 API。原样组件间的 Android/UI/文件缓存依赖使用显式替身；HTTPS/TLS、Rhino、HTML 规则、AES、`BookContent` 控制流则真实执行。增量探针最初复用 Kotlin 2.2.21 编译产物；随后按固定 checkout 声明的 Kotlin 2.3.0、JVM 17 和未覆盖的默认接口选项重新编译原样 `BaseSource`，确认兼容桥生成，并以该产物重跑上述 14+1 项正文/TLS 检查通过。其余未变组件沿用既有构建，未重建客户端发行包。模拟回复只是拼接/协议检查，绝非翻译质量或授权证明。其他版本若移除公开默认桥接或改变原生接口，需要按具体版本重新验证。
+
+原用户报错的 catch 同时包含旧实体构造和配置读取，因此只能定位在该区间，不能确定手机上是哪一步失败，也不能归因为「版本太旧」。此次移除了已确定的固定构造签名依赖，并验证替代链；不将固定版探针冒充用户手机版本或宣称已在手机解决。
 
 仓库离线回归：
 
@@ -101,4 +107,4 @@ PYTHONDONTWRITEBYTECODE=1 python3.12 -m unittest discover -s tests -v
 
 Python 合约测试不联网；`test_translation.py` 在找到 Node 时额外运行 `test_translation_engine.js`，执行保存的 jsLib 加边界替身，无 npm 依赖；没有 Node 时明确跳过该项，不冒充 JavaScript 执行。真实 Rhino/JVM 与 HTTPS 探针是独立开发证据，不要求 CI 依赖未跟踪 `tmp/`、外部缓存或私人服务配置。生成产物继续由既有 `scripts/build-bundle.py` 与 CI 生成，不另维护第二份规则或清单。
 
-原生实现参考（固定 SHA，供版本复验）：`data/entities/BaseSource.kt`、`RssSource.kt`、`ui/login/SourceLoginDialog.kt`、`help/rhino/NativeBaseSource.kt`、`model/SharedJsScope.kt`、`model/analyzeRule/AnalyzeRule.kt`、`model/webBook/BookContent.kt`；传输使用该客户端依赖的 OkHttp 5.3.2。Chat Completions 字段参考 OpenAI 官方 [Create chat completion](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)，不替换为 Responses API。
+原生实现参考（固定 SHA，供版本复验）：`data/entities/BaseSource.kt`、`RssSource.kt`、`ui/login/SourceLoginDialog.kt`、`help/rhino/NativeBaseSource.kt`、`model/SharedJsScope.kt`、`model/analyzeRule/AnalyzeRule.kt`、`model/webBook/BookContent.kt`、`app/proguard-rules.pro`；Rhino 1.8.1 的 `NativeJavaClass`、`InterfaceAdapter`；传输使用该客户端依赖的 OkHttp 5.3.2。Chat Completions 字段参考 OpenAI 官方 [Create chat completion](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)，不替换为 Responses API。

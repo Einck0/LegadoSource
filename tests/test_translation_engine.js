@@ -9,19 +9,31 @@ const vm = require('node:vm');
 const crypto = require('node:crypto');
 const source = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))[0];
 const rule = JSON.parse(fs.readFileSync(0, 'utf8'))[0];
-let stored, reads = 0, calls = [], responseMode = 'ok';
+let stored, reads = 0, adapters = 0, calls = [], responseMode = 'ok', nativeMode = 'ok';
 const identity = 'https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json';
 const key = 'SYNTHETIC-NOT-A-REAL-KEY';
 function map(value) { return value === null ? null : {get: name => value[name] ?? null}; }
 function config(overrides = {}) {
   stored = {url: 'https://endpoint.invalid/v1/chat/completions', apiKey: key, model: 'custom-model', maxChars: '128', ...overrides};
-  reads = 0; calls = []; responseMode = 'ok';
+  reads = 0; adapters = 0; calls = []; responseMode = 'ok'; nativeMode = 'ok';
 }
-function RssSource(...args) {
-  assert.equal(args.length, 35);
-  assert.equal(args[0], identity);
-  this.getLoginInfoMap = () => { reads++; return map(stored); };
+function BaseSource(implementation) {
+  adapters++;
+  assert.deepEqual(Object.keys(implementation).sort(), ['getKey', 'getLoginInfo']);
+  Object.assign(this, implementation);
 }
+BaseSource.DefaultImpls = {
+  getLoginInfo(reader) {
+    assert.equal(reader.getKey(), identity);
+    reads++;
+    if (nativeMode === 'throw') throw Error(key);
+    return stored === null ? null : JSON.stringify(stored);
+  },
+  getLoginInfoMap(reader) {
+    const raw = reader.getLoginInfo();
+    return raw === null ? null : map(JSON.parse(raw));
+  }
+};
 function URI(value) {
   const uri = new URL(value);
   this.getScheme = () => uri.protocol.slice(0, -1);
@@ -82,7 +94,7 @@ function parseHtml(html) {
     text: () => inner.replace(/<[^>]*>/g, ''), childNodes: () => ({size: () => 1, get: () => node})})};
 }
 const packages = {
-  io: {legado: {app: {data: {entities: {RssSource}}}}},
+  io: {legado: {app: {data: {entities: {BaseSource}}}}},
   java: {net: {URI}, lang: {String: function(bytes) { this.toString = () => Buffer.from(bytes).toString('utf8'); }},
     util: {concurrent: {TimeUnit: {MILLISECONDS: 1}}}, io: {IOException: Error}},
   okhttp3: {OkHttpClient: {Builder}, Interceptor: function(value) { return value; },
@@ -106,12 +118,37 @@ function fails(fn, pattern) {
   assert.match(String(caught), pattern);
   assert.ok(!String(caught).includes(key), 'no key in visible error');
 }
-test('disabled requires explicit true, with zero config reads/API', () => {
+test('unset variable defaults on; explicit true also translates', () => {
+  for (const setting of ['', '{"translateToChinese":true}']) {
+    config();
+    assert.equal(library.content(html, local(setting)), result);
+    assert.equal(reads, 1); assert.ok(calls.length > 0);
+  }
+});
+test('all other saved JSON values remain opt-out, with zero config reads/API', () => {
   config();
-  for (const setting of ['', '{}', '{"translateToChinese":false}', '{"translateToChinese":"true"}']) {
+  for (const setting of ['{}', '{"translateToChinese":false}', '{"translateToChinese":"true"}',
+    '{"translateToChinese":1}', '{"translateToChinese":null}', 'null', 'false', 'true', '[]']) {
     assert.equal(library.content(html, local(setting)), html);
   }
   assert.equal(reads, 0); assert.equal(calls.length, 0);
+});
+test('explicit false remains original with absent settings or unusable native interface', () => {
+  for (const mode of ['ok', 'throw']) {
+    config(); stored = null; nativeMode = mode;
+    assert.equal(library.content(html, local('{"translateToChinese":false}')), html);
+    assert.equal(adapters, 0); assert.equal(reads, 0); assert.equal(calls.length, 0);
+  }
+});
+test('default-on missing settings gives actionable message and zero requests', () => {
+  config(); stored = null;
+  fails(() => library.content(html, local('')), /未保存或读不到翻译配置.*保存/);
+  assert.equal(reads, 1); assert.equal(calls.length, 0);
+});
+test('native interface exceptions are distinct and do not expose original error', () => {
+  config(); nativeMode = 'throw';
+  fails(() => library.content(html, local('')), /无法调用原生翻译配置接口/);
+  assert.equal(reads, 1); assert.equal(calls.length, 0);
 });
 test('paragraphs, empty paragraphs, quoted tag attributes and Unicode retained', () => {
   config(); assert.equal(library.content(html, on), result);
