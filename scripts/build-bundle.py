@@ -127,8 +127,39 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
         "sourceUrl": CATALOG_URL,
         "sourceName": "LegadoSource · 书源目录",
         "sourceGroup": "书源仓库",
-        "sourceComment": "浏览仓库书源、简介和更新信息，点击条目单独或全部导入；不会后台覆盖已导入规则。",
+        "sourceComment": "浏览、手动导入书源；登录/配置可填写共享的 url、apiKey、model、maxChars，用于指定书源中文翻译。正文会发送到自填接口，可能产生 API 费用；仅导入可信规则。配置不是网站账号，不会后台覆盖已导入规则。详见仓库 docs/translation.md。",
         "enabled": True,
+        "enabledCookieJar": False,
+        "loginUi": json.dumps([
+            {"name": "url", "type": "text"},
+            {"name": "apiKey", "type": "password"},
+            {"name": "model", "type": "text"},
+            {"name": "maxChars", "type": "text"},
+            {"name": "清除已保存的翻译配置（关闭窗口后重新打开）", "type": "button",
+             "action": "source.removeLoginInfo();"},
+        ], ensure_ascii=False),
+        # SourceLoginDialog encrypts the four fields BEFORE calling login().
+        # No network call, plaintext cache, LoginHeader or exportable source field.
+        "loginUrl": (
+            "@js:function login() {"
+            "var info = source.getLoginInfoMap();"
+            "function value(name) { var v = info === null ? null : info.get(name);"
+            "return v === null ? '' : String(v).trim(); }"
+            "var url = value('url'), key = value('apiKey'), model = value('model'),"
+            "maximum = value('maxChars') || '2000';"
+            "if (!url && !key && !model && !value('maxChars')) { source.removeLoginInfo(); return; }"
+            "if (!url || !key || !model) throw new Error('请填写 url、apiKey、model；不是站点账号');"
+            "if (/[\\r\\n]/.test(key) || /[\\r\\n]/.test(model)) throw new Error('Key 或 Model 含有非法换行');"
+            "if (!/^\\d+$/.test(maximum) || Number(maximum) < 128 || Number(maximum) > 20000)"
+            "throw new Error('maxChars 必须为 128 到 20000 的整数，留空默认 2000');"
+            "var uri; try { uri = new Packages.java.net.URI(url); }"
+            "catch (ignored) { throw new Error('url 格式无效'); }"
+            "if (String(uri.getScheme()) !== 'https' || uri.getHost() === null ||"
+            "uri.getUserInfo() !== null || uri.getQuery() !== null || uri.getFragment() !== null)"
+            "throw new Error('url 必须是无账号、查询参数和片段的完整 HTTPS Chat Completions 地址');"
+            "}"
+        ),
+        "variableComment": "四项配置在本订阅登录中填写，不在变量里存 Key。详见仓库 docs/translation.md。",
         "singleUrl": False,
         "articleStyle": 0,
         "ruleArticles": "$.items[*]",

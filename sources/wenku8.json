@@ -1,0 +1,40 @@
+[
+  {
+    "bookSourceName": "轻小说文库 · Wenku8",
+    "bookSourceUrl": "https://www.wenku8.net",
+    "bookSourceGroup": "轻小说,中文",
+    "bookSourceType": 0,
+    "bookSourceComment": "轻小说文库中文原文，不调用翻译 API。包含书名搜索、详情、分卷目录与正文（保留插图 HTML）规则。当前环境访问站点被 Cloudflare 阻挡；规则基于公开结构线索独立实现，已做固定版阅读解析器离线验证，尚未完成当前网站在线或 Android 真机验收。使用与验证边界见仓库 docs/wenku8.md。",
+    "enabled": true,
+    "enabledExplore": false,
+    "enabledCookieJar": true,
+    "loginUrl": "https://www.wenku8.net/login.php",
+    "lastUpdateTime": 1796083200000,
+    "searchUrl": "/modules/article/search.php?searchtype=articlename&searchkey={{java.encodeURI(key, 'GBK')}}&page={{page}},{\"charset\":\"GBK\"}",
+    "ruleSearch": {
+      "bookList": "//div[div/b/a[contains(@href, '/book/')]]",
+      "name": "@css:b a[href*=/book/]@text",
+      "bookUrl": "@css:b a[href*=/book/]@href",
+      "author": "@css:p:matchesOwn(作者[:：])@text##^.*?作者[:：]\\s*([^/]+?)(?:\\s*/[\\s\\S]*)?$##$1###",
+      "coverUrl": "@css:img@src",
+      "intro": "@css:p:matchesOwn(^简介[:：])@text##^简介[:：]\\s*##"
+    },
+    "ruleBookInfo": {
+      "name": "id.content@tag.b.0@text",
+      "author": "@css:#content td:matchesOwn(^\\s*小说作者[:：])@text##^\\s*小说作者[:：]\\s*##",
+      "kind": "@css:#content td:matchesOwn(^\\s*文库分类[:：])@text##^\\s*文库分类[:：]\\s*##",
+      "coverUrl": "id.content@tag.img.0@src",
+      "intro": "//div[@id='content']//span[contains(., '内容简介')]/following-sibling::span[1]/text()",
+      "tocUrl": "//div[@id='content']//a[contains(@href, '/index.htm')]/@href"
+    },
+    "ruleToc": {
+      "chapterList": "@css:table .vcss, table .ccss:has(a[href])",
+      "chapterName": "text",
+      "chapterUrl": "@css:a@href",
+      "isVolume": "@js:result.hasClass('vcss')"
+    },
+    "ruleContent": {
+      "content": "@css:#content@html##<ul\\b[^>]*\\bid=\"contentdp\"[^>]*>[\\s\\S]*?</ul>##"
+    }
+  }
+]

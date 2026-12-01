@@ -34,6 +34,14 @@ https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json
 https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/kakuyomu.json
 ```
 
+## Kakuyomu 中文翻译与 Wenku8
+
+Kakuyomu 的翻译设置与站点账号登录分开：配置 Chat Completions 后，只对启用翻译的指定源生效。四项设置、开关、错误处理和费用说明见 [翻译使用说明](docs/translation.md)。设置改变后，阅读已缓存的正文不会自动重译；在阅读器菜单选择「刷新当前章节」可删除本章缓存并重新获取，批量刷新会增加请求和可能的 API 费用。
+
+新增的 [轻小说文库 · Wenku8](docs/wenku8.md) 直接读取中文原文，不使用翻译 API。已完成固定版原生解析组件检查及一部作品的历史详情、22 卷 263 章目录和首章验证；真实搜索仅有离线夹具检查，当前网站访问受阻，在线搜索、登录和 Android 显示仍待验。
+
+本轮本地文件可由书源管理的本地导入入口导入。远端网络地址只有在变更发布到 `main` 并由既有 CI 生成后才包含本轮实现；本地实现和验证不代表已经发布。
+
 ## 更新信息与验证边界
 
 - 文件最近提交时间来自 Git 历史（CI 拉取完整历史），不是生成时的当前时间；尚未提交的新增文件明确显示「尚无提交记录」。本地未提交修改仍显示该文件上一次提交时间。
@@ -41,7 +49,7 @@ https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/kakuyomu.json
 - 源内 `lastUpdateTime` 仅按原值展示（Unix 毫秒；缺失或 `0` 表示未声明），不擅自改写源规则来制造更新提示。已导入源是否被默认勾选由阅读自身比较逻辑决定，必要时手动勾选。
 - Kakuyomu 目录将站点每章 `publishedAt` 按日本时间（JST，UTC+09:00）换算为日期，显示为 `原章节名（YYYY-MM-DD）`；它是发布日期，不是最近编辑时间。缺失或无效日期只显示原名，不移除章节或更改顺序、URL。已导入旧版书源时，需要从订阅条目或网络导入入口重新导入并确认更新，再刷新该书的目录；仅刷新仓库订阅不会替换已导入规则或缓存目录。
 - Kakuyomu 日期规则在隔离 Rhino 1.8.1/Java 17 中验证了保存页面的 436 章及转义、跨日、时区偏移、缺失/无效日期夹具，检查完整最终标题和原 URL/顺序；仓库 Python 离线测试仅保护规则语法和条目捕获，不执行 JavaScript，也不代表 Android 显示验收。
-- 当前仅完成生成器、协议字段、导入链接和安全转义的本地验证及官方历史源码消费链核对；**未完成 Legado Android 真机订阅导入、正文展示和点击导入验收**。JSON 校验不等于站点可用，也不等于登录或真实阅读验证。
+- 已完成生成器、导入链接和安全转义回归；翻译另执行固定版原生 Rhino/正文消费链与隔离 HTTPS 检查，Wenku8 执行原生组件和历史页面检查。各自覆盖范围见 [翻译说明](docs/translation.md) 和 [Wenku8 说明](docs/wenku8.md)。**未完成 Legado Android 真机导入、登录和阅读验收，也未调用真实付费模型验证翻译质量。** JSON 校验与离线通过不能代替当前站点可用性。
 - Kakuyomu 用户实测：阅读内官方登录页曾出现站点自身的 403 风控提示，随后在未修改书源登录配置的情况下恢复登录；当时的触发原因尚未确定，不能据此断言全站失效或某项配置已被修复。遇到拦截时避免连续重试。源保留官方页面和 CookieJar；不绕过付费、登录限制、验证码或风控，不批量下载或转载作品。
 - MangaHub 已移除；此前访问受 Cloudflare 验证阻挡，未完成核心链路验证，不作为当前收录源。
 
@@ -53,10 +61,14 @@ https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/kakuyomu.json
 ├── scripts/build-bundle.py
 ├── tests/
 │   ├── test_build_bundle.py
-│   └── test_source_rules.py      # 离线语法/条目捕获回归，不执行 JS 或替代引擎验收
+│   ├── test_source_rules.py      # Kakuyomu 离线语法/条目捕获回归
+│   ├── test_translation.py       # 翻译合约及 Node 行为测试入口
+│   ├── test_translation_engine.js
+│   └── test_wenku8.py            # Wenku8 离线 guard，原生探针另记边界
 ├── sources/
 │   ├── all.json                 # 自动生成：全部书源
-│   └── kakuyomu.json            # 独立源：唯一规则维护副本
+│   ├── kakuyomu.json            # 独立源：唯一规则维护副本
+│   └── wenku8.json              # 独立源：中文原文
 └── subscription/
     ├── source.json              # 自动生成：阅读订阅规则
     └── catalog.json             # 自动生成：目录与内嵌详情

@@ -286,6 +286,29 @@ class BuildBundleTests(unittest.TestCase):
             self.assertEqual((self.root / "push-trace.txt").read_text(), "push origin HEAD:main\n")
         self.assertEqual(commits[0], commits[1])
 
+    def test_translation_config_is_native_encrypted_login_ui_not_public_values(self):
+        self.write_source("one.json", [{"bookSourceName": "测试", "bookSourceUrl": "https://example.invalid"}])
+        result = self.run_builder()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rule = json.loads((self.subscription / "source.json").read_text(encoding="utf-8"))[0]
+        fields = json.loads(rule["loginUi"])
+        self.assertEqual([(item["name"], item["type"]) for item in fields[:4]], [
+            ("url", "text"), ("apiKey", "password"), ("model", "text"), ("maxChars", "text"),
+        ])
+        self.assertEqual(fields[4]["type"], "button")
+        self.assertEqual(fields[4]["action"], "source.removeLoginInfo();")
+        self.assertFalse(rule["enabledCookieJar"])
+        self.assertFalse(rule["enableJs"])  # Login JS is separate from article WebView JS.
+        self.assertTrue(rule["loginUrl"].startswith("@js:function login()"))
+        self.assertIn("source.getLoginInfoMap()", rule["loginUrl"])
+        for forbidden in ("putLoginHeader", "cache.put", "java.ajax", "java.connect", "sk-"):
+            self.assertNotIn(forbidden, json.dumps(rule, ensure_ascii=False))
+        # No entered values are serialized in the source/catalog; generator only defines fields.
+        self.assertNotIn("apiKey", json.dumps(self.catalog(), ensure_ascii=False))
+        before = {path.name: path.read_bytes() for path in self.subscription.glob("*.json")}
+        self.assertEqual(self.run_builder().returncode, 0)
+        self.assertEqual(before, {path.name: path.read_bytes() for path in self.subscription.glob("*.json")})
+
     def test_no_individual_sources_generates_empty_array(self):
         self.bundle.write_text("[]", encoding="utf-8")
         result = self.run_builder()

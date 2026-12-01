@@ -8,6 +8,7 @@ on:
       - '!sources/all.json'
       - 'scripts/build-bundle.py'
       - 'tests/*.py'
+      - 'tests/*.js'
       - '.github/workflows/build-bundle.yml'
   workflow_dispatch:
 
