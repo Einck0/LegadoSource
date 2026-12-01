@@ -16,11 +16,15 @@ BUNDLE_PATH = SOURCES_DIR / "all.json"
 SUBSCRIPTION_DIR = ROOT / "subscription"
 RAW_ROOT = "https://raw.githubusercontent.com/Einck0/LegadoSource/main"
 REPOSITORY = "https://github.com/Einck0/LegadoSource"
-CATALOG_URL = f"{RAW_ROOT}/subscription/catalog.json"
-SUBSCRIPTION_URL = f"{RAW_ROOT}/subscription/source.json"
-# Subscription rule revision, Unix milliseconds (2026-12-01T06:00:00Z).
+# This value is the native credential/replace identity, not a requested resource.
+SOURCE_NAMESPACE = f"{RAW_ROOT}/subscription/catalog.json"
+CATALOG_URL = f"{RAW_ROOT}/subscription/catalog-v2.json"
+CONTRACT_VERSION = 2
+CURRENT_SORT = "当前目录 v2"
+# Subscription rule revision, Unix milliseconds (2026-12-01T07:00:00Z).
 # Advance only when revising the subscription rule, never on routine catalog builds.
-SUBSCRIPTION_REVISION = 1796104800000
+SUBSCRIPTION_REVISION = 1796108400000
+SUBSCRIPTION_URL = f"{RAW_ROOT}/subscription/source.json?revision={SUBSCRIPTION_REVISION}"
 
 
 def read_sources() -> list[tuple[Path, dict]]:
@@ -65,10 +69,22 @@ def import_link(raw_url: str, label: str, source_type: str = "bookSource") -> st
     return f'<p><a href="{escape(url, quote=True)}">{escape(label)}</a></p>'
 
 
+def catalog_entry(business_id: str, kind: str, title: str, updated: str, html: str) -> dict:
+    """A saved/starred body must not shadow a later presentation of this entry."""
+    entry = {
+        "id": business_id, "kind": kind, "title": title, "updated": updated,
+        # AnalyzeRule.getString unescapes HTML4 once before WebView rendering.
+        "description": escape(html, quote=False),
+    }
+    presentation = json.dumps([CONTRACT_VERSION, entry], ensure_ascii=False, sort_keys=True)
+    digest = hashlib.sha256(presentation.encode("utf-8")).hexdigest()[:24]
+    entry["link"] = f"{CATALOG_URL}#{business_id}-{digest}"
+    return entry
+
+
 def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[list, dict]:
     """Keep complete, escaped article bodies in the catalog, not raw HTML pages."""
-    items = []
-    commit_times = []
+    entries = []
     batch_url = f"{RAW_ROOT}/sources/all.json"
     for path, source in sources:
         relative = path.relative_to(ROOT).as_posix()
@@ -78,8 +94,6 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
             ["git", "--literal-pathspecs", "log", "-1", "--format=%cI", "--", relative],
             cwd=ROOT, check=True, capture_output=True, text=True, timeout=10,
         ).stdout.strip()
-        if committed:
-            commit_times.append(committed)
         updated = committed or "尚无提交记录"
         version = hashlib.sha256(
             json.dumps(source, ensure_ascii=False, sort_keys=True).encode("utf-8")
@@ -102,55 +116,41 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
             + "<p>点击导入只会打开确认界面；请自行勾选并确认。订阅刷新不会自动覆盖已导入规则。"
             + "规则结构校验不代表网站可用；尚未完成 Legado 真机验收。</p>"
         )
-        items.append({
-            "title": source["bookSourceName"],
-            "link": raw_url,
-            "updated": updated,
-            # AnalyzeRule.getString unescapes HTML4 once before WebView rendering.
-            "description": escape(html, quote=False),
-        })
+        entries.append(catalog_entry(
+            "source-" + quote(path.stem, safe=""), "source", source["bookSourceName"], updated, html,
+        ))
     bundle_version = hashlib.sha256(bundle.encode("utf-8")).hexdigest()[:12]
-    update = (
-        "<h1>更新本订阅规则 · LegadoSource</h1>"
-        + import_link(SUBSCRIPTION_URL, "更新本订阅规则", "rssSource")
-        + "<p>此入口更新 LegadoSource 订阅规则本身。打开后确认「LegadoSource · 书源目录」的选择并导入；"
-        + "旧规则会被识别为更新，相同版本可能需要手动勾选。取消不会更新。</p>"
-        + "<p>稳定订阅标识不变，已保存的翻译配置沿用原标识；无需删除订阅或收藏。</p>"
-        + "<p>重新导入规则不等于重新请求目录或替换已显示的正文。请从目录中的独立「更新本订阅规则」条目进入；"
-        + "旧「全部导入」正文可能仍保存在本地或收藏中。</p>"
-        + f"<p>订阅规则原始地址：</p><p>{escape(SUBSCRIPTION_URL)}</p>"
-        + "<p>本操作始终获取上述地址的最新规则；目录刷新和书源导入仍需分别执行。</p>"
-    )
-    overview = (
-        "<h1>LegadoSource · 全部导入</h1>"
-        + f"<p>当前收录 {len(sources)} 个书源。列表按独立文件名排序。</p>"
-        + import_link(batch_url, "全部导入仓库书源")
+    console = (
+        "<h1>LegadoSource · 当前版本</h1>"
+        + f"<p>目录协议：{CONTRACT_VERSION} · 当前分区：{CURRENT_SORT}</p>"
+        + f"<p>订阅规则修订：{SUBSCRIPTION_REVISION}</p>"
         + f"<p>集合版本：{bundle_version}</p>"
-        + f"<p>网络导入原始地址：</p><p>{batch_url}</p>"
+        + f"<p>当前收录 {len(sources)} 个书源。列表按独立文件名排序。</p>"
+        + import_link(SUBSCRIPTION_URL, "更新本订阅规则", "rssSource")
+        + import_link(batch_url, "全部导入仓库书源")
+        + "<p>更新订阅规则与导入书源是两个独立操作，均需在原生界面选择并确认；取消不会更新。"
+        + "同版本订阅可能需要手动勾选。目录刷新不会后台覆盖已导入规则。</p>"
+        + "<p>当前目录仅使用 v2 协议，不读取旧目录。旧文章和收藏不会被删除，"
+        + "但旧收藏直接打开仍是已保存的快照，不代表当前目录内容。</p>"
+        + "<p>原生翻译配置命名空间未变，无需搬移配置或删除订阅。"
+        + "重新导入规则不等于重新请求目录或替换已打开页面持有的规则。</p>"
+        + f"<p>订阅规则原始地址：</p><p>{escape(SUBSCRIPTION_URL)}</p>"
+        + "<p>此修订地址读取 main 最新规则，不锁定历史版本，也不保证所有中间缓存失效。</p>"
+        + f"<p>全部书源网络导入地址：</p><p>{batch_url}</p>"
         + "<p>返回列表可逐个查看简介、文件最近提交和规则版本，并单独导入。"
-        + "新增、修改、删除书源后由 CI 自动同步；在阅读中刷新本订阅即可获取新列表。"
-        + "删除条目不会删除你已导入的书源；刷新不会后台覆盖规则，导入仍需手动确认。</p>"
+        + "删除目录条目不会删除你已导入的书源。</p>"
         + f'<p><a href="{REPOSITORY}/commits/main/sources">查看仓库书源更新记录</a></p>'
     )
-    items.insert(0, {
-        "title": "全部导入 · LegadoSource",
-        "link": batch_url,
-        "updated": max(commit_times, key=datetime.fromisoformat, default="尚无书源提交记录"),
-        "description": escape(overview, quote=False),
-    })
-    items.insert(0, {
-        "title": "更新本订阅规则 · LegadoSource",
-        # Independent article key avoids the old overview's saved/starred body.
-        "link": SUBSCRIPTION_URL,
-        "updated": datetime.fromtimestamp(SUBSCRIPTION_REVISION / 1000, timezone.utc).isoformat(),
-        "description": escape(update, quote=False),
-    })
+    entries.insert(0, catalog_entry(
+        "control", "control", "LegadoSource · 当前版本",
+        datetime.fromtimestamp(SUBSCRIPTION_REVISION / 1000, timezone.utc).isoformat(), console,
+    ))
     rule = {
-        "sourceUrl": CATALOG_URL,
+        "sourceUrl": SOURCE_NAMESPACE,
         "lastUpdateTime": SUBSCRIPTION_REVISION,
         "sourceName": "LegadoSource · 书源目录",
         "sourceGroup": "书源仓库",
-        "sourceComment": "目录首条可更新本订阅规则（需勾选确认），也可手动导入书源；登录/配置可填写共享的 url、apiKey、model、maxChars，用于指定书源中文翻译。正文会发送到自填接口，可能产生 API 费用；仅导入可信规则。配置不是网站账号，不会后台覆盖已导入规则。详见仓库 docs/translation.md。",
+        "sourceComment": "当前 v2 控制台可更新本订阅规则或全部导入书源（均需勾选确认），后续条目可单独导入；登录/配置可填写共享的 url、apiKey、model、maxChars，用于指定书源中文翻译。正文会发送到自填接口，可能产生 API 费用；仅导入可信规则。配置不是网站账号，不会后台覆盖已导入规则。详见仓库 docs/translation.md。",
         "enabled": True,
         "enabledCookieJar": False,
         "loginUi": json.dumps([
@@ -185,7 +185,12 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
         "variableComment": "四项配置在本订阅登录中填写，不在变量里存 Key。详见仓库 docs/translation.md。",
         "singleUrl": False,
         "articleStyle": 0,
-        "ruleArticles": "$.items[*]",
+        "sortUrl": f"{CURRENT_SORT}::{CATALOG_URL}",
+        "ruleArticles": (
+            "<js>var d=JSON.parse(result);"
+            "if(d.contractVersion !== 2 || !Array.isArray(d.entries)) "
+            "throw new Error('订阅目录协议不匹配');result;</js>$.entries[*]"
+        ),
         "ruleTitle": "$.title",
         "rulePubDate": "$.updated",
         "ruleDescription": "$.description",
@@ -195,7 +200,7 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
         "enableJs": False,
         "loadWithBaseUrl": True,
     }
-    return [rule], {"items": items, "next": ""}
+    return [rule], {"contractVersion": CONTRACT_VERSION, "entries": entries, "next": ""}
 
 
 def main() -> None:
@@ -206,11 +211,14 @@ def main() -> None:
     outputs = {
         BUNDLE_PATH: bundle,
         SUBSCRIPTION_DIR / "source.json": json.dumps(rule, ensure_ascii=False, indent=2) + "\n",
-        SUBSCRIPTION_DIR / "catalog.json": json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
+        SUBSCRIPTION_DIR / "catalog-v2.json": json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
     }
     SUBSCRIPTION_DIR.mkdir(exist_ok=True)
     for path, content in outputs.items():
         path.write_text(content, encoding="utf-8")
+    # Retire the former generated payload only after inputs and metadata validate.
+    # Its URL string remains a credential namespace, not an HTTP fallback.
+    (SUBSCRIPTION_DIR / "catalog.json").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

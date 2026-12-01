@@ -1,0 +1,30 @@
+{
+  "contractVersion": 2,
+  "entries": [
+    {
+      "id": "control",
+      "kind": "control",
+      "title": "LegadoSource · 当前版本",
+      "updated": "2026-12-01T07:00:00+00:00",
+      "description": "&lt;h1&gt;LegadoSource · 当前版本&lt;/h1&gt;&lt;p&gt;目录协议：2 · 当前分区：当前目录 v2&lt;/p&gt;&lt;p&gt;订阅规则修订：1796108400000&lt;/p&gt;&lt;p&gt;集合版本：846b76a167be&lt;/p&gt;&lt;p&gt;当前收录 2 个书源。列表按独立文件名排序。&lt;/p&gt;&lt;p&gt;&lt;a href=\"legado://import/rssSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsubscription%2Fsource.json%3Frevision%3D1796108400000\"&gt;更新本订阅规则&lt;/a&gt;&lt;/p&gt;&lt;p&gt;&lt;a href=\"legado://import/bookSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsources%2Fall.json\"&gt;全部导入仓库书源&lt;/a&gt;&lt;/p&gt;&lt;p&gt;更新订阅规则与导入书源是两个独立操作，均需在原生界面选择并确认；取消不会更新。同版本订阅可能需要手动勾选。目录刷新不会后台覆盖已导入规则。&lt;/p&gt;&lt;p&gt;当前目录仅使用 v2 协议，不读取旧目录。旧文章和收藏不会被删除，但旧收藏直接打开仍是已保存的快照，不代表当前目录内容。&lt;/p&gt;&lt;p&gt;原生翻译配置命名空间未变，无需搬移配置或删除订阅。重新导入规则不等于重新请求目录或替换已打开页面持有的规则。&lt;/p&gt;&lt;p&gt;订阅规则原始地址：&lt;/p&gt;&lt;p&gt;https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/source.json?revision=1796108400000&lt;/p&gt;&lt;p&gt;此修订地址读取 main 最新规则，不锁定历史版本，也不保证所有中间缓存失效。&lt;/p&gt;&lt;p&gt;全部书源网络导入地址：&lt;/p&gt;&lt;p&gt;https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json&lt;/p&gt;&lt;p&gt;返回列表可逐个查看简介、文件最近提交和规则版本，并单独导入。删除目录条目不会删除你已导入的书源。&lt;/p&gt;&lt;p&gt;&lt;a href=\"https://github.com/Einck0/LegadoSource/commits/main/sources\"&gt;查看仓库书源更新记录&lt;/a&gt;&lt;/p&gt;",
+      "link": "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog-v2.json#control-03ba870de8e9f25c799d9e31"
+    },
+    {
+      "id": "source-kakuyomu",
+      "kind": "source",
+      "title": "kakuyomu",
+      "updated": "2026-12-01T13:27:05+08:00",
+      "description": "&lt;h1&gt;kakuyomu&lt;/h1&gt;&lt;p&gt;&lt;a href=\"legado://import/bookSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsources%2Fkakuyomu.json\"&gt;单独导入此书源&lt;/a&gt;&lt;/p&gt;&lt;p&gt;&lt;a href=\"legado://import/bookSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsources%2Fall.json\"&gt;全部导入仓库书源&lt;/a&gt;&lt;/p&gt;&lt;p&gt;分组：小说&lt;/p&gt;&lt;p style=\"white-space:pre-wrap\"&gt;仅用于个人阅读。登录通过 kakuyomu 官方页面完成；不绕过付费、登录限制或风控，不批量下载、不转载内容。使用前请自行确认 kakuyomu 当前服务条款及作品授权。&lt;/p&gt;&lt;p&gt;文件最近提交：2026-12-01T13:27:05+08:00&lt;/p&gt;&lt;p&gt;规则版本：2a9b9d278229&lt;/p&gt;&lt;p&gt;源声明更新时间：1796102058659（Unix 毫秒）&lt;/p&gt;&lt;p&gt;书源标识：https://kakuyomu.jp&lt;/p&gt;&lt;p&gt;&lt;a href=\"https://github.com/Einck0/LegadoSource/commits/main/sources/kakuyomu.json\"&gt;查看文件更新记录&lt;/a&gt;&lt;/p&gt;&lt;p&gt;网络导入原始地址（也可复制到书源管理）：&lt;/p&gt;&lt;p&gt;https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/kakuyomu.json&lt;/p&gt;&lt;p&gt;点击导入只会打开确认界面；请自行勾选并确认。订阅刷新不会自动覆盖已导入规则。规则结构校验不代表网站可用；尚未完成 Legado 真机验收。&lt;/p&gt;",
+      "link": "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog-v2.json#source-kakuyomu-3cc9d7f691b12b153a8468d9"
+    },
+    {
+      "id": "source-wenku8",
+      "kind": "source",
+      "title": "轻小说文库 · Wenku8",
+      "updated": "2026-12-01T08:28:09+08:00",
+      "description": "&lt;h1&gt;轻小说文库 · Wenku8&lt;/h1&gt;&lt;p&gt;&lt;a href=\"legado://import/bookSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsources%2Fwenku8.json\"&gt;单独导入此书源&lt;/a&gt;&lt;/p&gt;&lt;p&gt;&lt;a href=\"legado://import/bookSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsources%2Fall.json\"&gt;全部导入仓库书源&lt;/a&gt;&lt;/p&gt;&lt;p&gt;分组：轻小说,中文&lt;/p&gt;&lt;p style=\"white-space:pre-wrap\"&gt;轻小说文库中文原文，不调用翻译 API。包含书名搜索、详情、分卷目录与正文（保留插图 HTML）规则。当前环境访问站点被 Cloudflare 阻挡；规则基于公开结构线索独立实现，已做固定版阅读解析器离线验证，尚未完成当前网站在线或 Android 真机验收。使用与验证边界见仓库 docs/wenku8.md。&lt;/p&gt;&lt;p&gt;文件最近提交：2026-12-01T08:28:09+08:00&lt;/p&gt;&lt;p&gt;规则版本：a3554fcecbfd&lt;/p&gt;&lt;p&gt;源声明更新时间：1796083200000（Unix 毫秒）&lt;/p&gt;&lt;p&gt;书源标识：https://www.wenku8.net&lt;/p&gt;&lt;p&gt;&lt;a href=\"https://github.com/Einck0/LegadoSource/commits/main/sources/wenku8.json\"&gt;查看文件更新记录&lt;/a&gt;&lt;/p&gt;&lt;p&gt;网络导入原始地址（也可复制到书源管理）：&lt;/p&gt;&lt;p&gt;https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/wenku8.json&lt;/p&gt;&lt;p&gt;点击导入只会打开确认界面；请自行勾选并确认。订阅刷新不会自动覆盖已导入规则。规则结构校验不代表网站可用；尚未完成 Legado 真机验收。&lt;/p&gt;",
+      "link": "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog-v2.json#source-wenku8-38ac1b08aba303d1c5f0c3a0"
+    }
+  ],
+  "next": ""
+}

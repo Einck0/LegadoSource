@@ -8,10 +8,10 @@
 
 以下为代码发布后的手机操作。本地实现、Git 提交、远端生成发布和手机导入是不同阶段；只刷新旧订阅列表不会把本地代码送到手机。
 
-1. 已安装仓库订阅时，先下拉刷新目录，在首条「全部导入 / 更新订阅」中点击「更新本订阅规则」，手动勾选已有的 **LegadoSource · 书源目录** 并确认。也可在「订阅 → 订阅源管理 → ⋮ → 网络导入」导入以下规则地址并勾选更新：
+1. 当前 v2 订阅的「当前目录 v2」分区首条为「LegadoSource · 当前版本」，其中「更新本订阅规则」打开原生订阅导入确认框。旧规则不再读取当前目录；规则入口是「订阅 → 订阅源管理 → ⋮ → 网络导入」，地址如下。确认 **LegadoSource · 书源目录** 的选择并导入，取消不更新；相同修订可能需要手动勾选：
 
    ```text
-   https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/source.json
+   https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/source.json?revision=1796108400000
    ```
 
 2. 打开该订阅，在 Kakuyomu 条目里点击「单独导入此书源」，确认更新。也可以在「我的 → 书源管理 → ⋮ → 网络导入」直接导入：
@@ -26,7 +26,7 @@
 
 ## 2. 在仓库订阅的「登录」里填写四项
 
-打开 **LegadoSource · 书源目录** 的菜单，选择「登录」。某些版本可从订阅源管理中进入该订阅的编辑页，再点菜单「登录」。应出现以下四个输入框；若没有，先确认重新导入的是 `subscription/source.json`，而不是目录数据 `catalog.json`，并确认客户端兼容。
+打开 **LegadoSource · 书源目录** 的菜单，选择「登录」。某些版本可从订阅源管理中进入该订阅的编辑页，再点菜单「登录」。应出现以下四个输入框；若没有，核对本地保存的订阅规则及客户端版本。`subscription/source.json` 是规则，`catalog-v2.json` 是目录数据，后者不能网络导入。重新导入本身不证明已打开的页面换用了新规则。
 
 | 表单字段 | 填写内容 |
 | --- | --- |
@@ -37,7 +37,7 @@
 
 点右上角确认保存。保存和校验本身不调用模型、不花 API 费用。阅读原生先把输入加密保存，再执行校验；**校验失败不会自动恢复上一次有效配置**，需改正后重新确认。
 
-- 配置按稳定的订阅身份 `https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json` 保存；它是内部命名空间，不是应该网络导入的地址。
+- 配置按订阅身份 `https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json` 保存；此字符串现在只作安全存储/单条替换身份，不是当前目录 HTTP 资源，也不是应该网络导入的地址。实际目录请求由 `sortUrl` 指向 `catalog-v2.json`，不保留旧目录兼容。
 - 订阅自身和 Kakuyomu 的 `source.put/get` 是隔离的，不靠同名普通变量共享。Kakuyomu 每次获取正文时按上述稳定身份调用 `BaseSource` 的原生加密登录信息接口，不再构造带固定参数个数的 `RssSource`，也不查询数据库；因此修改、清除后不会继续使用脚本闭包中缓存的旧 Key。读取为空时无法区分未保存、原生读取／解密失败等原因，不把它报成确定的「订阅未安装」。
 - 不要把 Key 写入书源 HTTP header、书源变量、`jsLib`、JSON 文件或 Git；它不需要随规则导出。也不要选择「登录头」保存 API Key。
 - 清除配置：点表单中的「清除已保存的翻译配置（关闭窗口后重新打开）」，然后**直接退出窗口，不再点确认**，重新打开确认输入框为空。否则窗口里尚未清除的文本可能被确认按钮再次保存。也可清空全部四个输入框后确认。仅删「登录头」不等于清除本配置。

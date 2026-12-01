@@ -40,7 +40,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git add -- sources/all.json subscription/source.json subscription/catalog.json
+          git add -- sources/all.json subscription/source.json subscription/catalog-v2.json
+          # Include the retired tracked payload on the first v2 build only.
+          if git ls-files --error-unmatch subscription/catalog.json >/dev/null 2>&1; then
+            git add -u -- subscription/catalog.json
+          fi
           if git diff --cached --quiet; then
             echo "Bundle and subscription are already up to date."
             exit 0
