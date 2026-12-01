@@ -2,7 +2,7 @@
 """Build the batch import and Legado subscription from canonical source files."""
 
 import hashlib
-from datetime import datetime
+from datetime import datetime, timezone
 from html import escape
 import json
 from pathlib import Path
@@ -18,6 +18,9 @@ RAW_ROOT = "https://raw.githubusercontent.com/Einck0/LegadoSource/main"
 REPOSITORY = "https://github.com/Einck0/LegadoSource"
 CATALOG_URL = f"{RAW_ROOT}/subscription/catalog.json"
 SUBSCRIPTION_URL = f"{RAW_ROOT}/subscription/source.json"
+# Subscription rule revision, Unix milliseconds (2026-12-01T06:00:00Z).
+# Advance only when revising the subscription rule, never on routine catalog builds.
+SUBSCRIPTION_REVISION = 1796104800000
 
 
 def read_sources() -> list[tuple[Path, dict]]:
@@ -107,14 +110,19 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
             "description": escape(html, quote=False),
         })
     bundle_version = hashlib.sha256(bundle.encode("utf-8")).hexdigest()[:12]
-    overview = (
-        "<h1>LegadoSource · 全部导入与订阅更新</h1>"
+    update = (
+        "<h1>更新本订阅规则 · LegadoSource</h1>"
         + import_link(SUBSCRIPTION_URL, "更新本订阅规则", "rssSource")
-        + "<p>此入口更新 LegadoSource 订阅规则本身，不是刷新目录或更新书源。"
-        + "打开后请勾选「LegadoSource · 书源目录」并确认；若显示「已有」也需手动勾选。"
-        + "取消不会更新。稳定订阅标识不变，原生翻译配置按该标识保存；请勿先删除订阅。"
-        + "首次添加仍可在订阅源管理中网络导入下方规则地址。</p>"
+        + "<p>此入口更新 LegadoSource 订阅规则本身。打开后确认「LegadoSource · 书源目录」的选择并导入；"
+        + "旧规则会被识别为更新，相同版本可能需要手动勾选。取消不会更新。</p>"
+        + "<p>稳定订阅标识不变，已保存的翻译配置沿用原标识；无需删除订阅或收藏。</p>"
+        + "<p>重新导入规则不等于重新请求目录或替换已显示的正文。请从目录中的独立「更新本订阅规则」条目进入；"
+        + "旧「全部导入」正文可能仍保存在本地或收藏中。</p>"
         + f"<p>订阅规则原始地址：</p><p>{escape(SUBSCRIPTION_URL)}</p>"
+        + "<p>本操作始终获取上述地址的最新规则；目录刷新和书源导入仍需分别执行。</p>"
+    )
+    overview = (
+        "<h1>LegadoSource · 全部导入</h1>"
         + f"<p>当前收录 {len(sources)} 个书源。列表按独立文件名排序。</p>"
         + import_link(batch_url, "全部导入仓库书源")
         + f"<p>集合版本：{bundle_version}</p>"
@@ -125,13 +133,21 @@ def build_subscription(sources: list[tuple[Path, dict]], bundle: str) -> tuple[l
         + f'<p><a href="{REPOSITORY}/commits/main/sources">查看仓库书源更新记录</a></p>'
     )
     items.insert(0, {
-        "title": "全部导入 / 更新订阅 · LegadoSource",
+        "title": "全部导入 · LegadoSource",
         "link": batch_url,
         "updated": max(commit_times, key=datetime.fromisoformat, default="尚无书源提交记录"),
         "description": escape(overview, quote=False),
     })
+    items.insert(0, {
+        "title": "更新本订阅规则 · LegadoSource",
+        # Independent article key avoids the old overview's saved/starred body.
+        "link": SUBSCRIPTION_URL,
+        "updated": datetime.fromtimestamp(SUBSCRIPTION_REVISION / 1000, timezone.utc).isoformat(),
+        "description": escape(update, quote=False),
+    })
     rule = {
         "sourceUrl": CATALOG_URL,
+        "lastUpdateTime": SUBSCRIPTION_REVISION,
         "sourceName": "LegadoSource · 书源目录",
         "sourceGroup": "书源仓库",
         "sourceComment": "目录首条可更新本订阅规则（需勾选确认），也可手动导入书源；登录/配置可填写共享的 url、apiKey、model、maxChars，用于指定书源中文翻译。正文会发送到自填接口，可能产生 API 费用；仅导入可信规则。配置不是网站账号，不会后台覆盖已导入规则。详见仓库 docs/translation.md。",

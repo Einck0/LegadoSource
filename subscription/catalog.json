@@ -1,10 +1,16 @@
 {
   "items": [
     {
-      "title": "全部导入 / 更新订阅 · LegadoSource",
+      "title": "更新本订阅规则 · LegadoSource",
+      "link": "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/source.json",
+      "updated": "2026-12-01T06:00:00+00:00",
+      "description": "&lt;h1&gt;更新本订阅规则 · LegadoSource&lt;/h1&gt;&lt;p&gt;&lt;a href=\"legado://import/rssSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsubscription%2Fsource.json\"&gt;更新本订阅规则&lt;/a&gt;&lt;/p&gt;&lt;p&gt;此入口更新 LegadoSource 订阅规则本身。打开后确认「LegadoSource · 书源目录」的选择并导入；旧规则会被识别为更新，相同版本可能需要手动勾选。取消不会更新。&lt;/p&gt;&lt;p&gt;稳定订阅标识不变，已保存的翻译配置沿用原标识；无需删除订阅或收藏。&lt;/p&gt;&lt;p&gt;重新导入规则不等于重新请求目录或替换已显示的正文。请从目录中的独立「更新本订阅规则」条目进入；旧「全部导入」正文可能仍保存在本地或收藏中。&lt;/p&gt;&lt;p&gt;订阅规则原始地址：&lt;/p&gt;&lt;p&gt;https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/source.json&lt;/p&gt;&lt;p&gt;本操作始终获取上述地址的最新规则；目录刷新和书源导入仍需分别执行。&lt;/p&gt;"
+    },
+    {
+      "title": "全部导入 · LegadoSource",
       "link": "https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json",
       "updated": "2026-12-01T13:27:05+08:00",
-      "description": "&lt;h1&gt;LegadoSource · 全部导入与订阅更新&lt;/h1&gt;&lt;p&gt;&lt;a href=\"legado://import/rssSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsubscription%2Fsource.json\"&gt;更新本订阅规则&lt;/a&gt;&lt;/p&gt;&lt;p&gt;此入口更新 LegadoSource 订阅规则本身，不是刷新目录或更新书源。打开后请勾选「LegadoSource · 书源目录」并确认；若显示「已有」也需手动勾选。取消不会更新。稳定订阅标识不变，原生翻译配置按该标识保存；请勿先删除订阅。首次添加仍可在订阅源管理中网络导入下方规则地址。&lt;/p&gt;&lt;p&gt;订阅规则原始地址：&lt;/p&gt;&lt;p&gt;https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/source.json&lt;/p&gt;&lt;p&gt;当前收录 2 个书源。列表按独立文件名排序。&lt;/p&gt;&lt;p&gt;&lt;a href=\"legado://import/bookSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsources%2Fall.json\"&gt;全部导入仓库书源&lt;/a&gt;&lt;/p&gt;&lt;p&gt;集合版本：846b76a167be&lt;/p&gt;&lt;p&gt;网络导入原始地址：&lt;/p&gt;&lt;p&gt;https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json&lt;/p&gt;&lt;p&gt;返回列表可逐个查看简介、文件最近提交和规则版本，并单独导入。新增、修改、删除书源后由 CI 自动同步；在阅读中刷新本订阅即可获取新列表。删除条目不会删除你已导入的书源；刷新不会后台覆盖规则，导入仍需手动确认。&lt;/p&gt;&lt;p&gt;&lt;a href=\"https://github.com/Einck0/LegadoSource/commits/main/sources\"&gt;查看仓库书源更新记录&lt;/a&gt;&lt;/p&gt;"
+      "description": "&lt;h1&gt;LegadoSource · 全部导入&lt;/h1&gt;&lt;p&gt;当前收录 2 个书源。列表按独立文件名排序。&lt;/p&gt;&lt;p&gt;&lt;a href=\"legado://import/bookSource?src=https%3A%2F%2Fraw.githubusercontent.com%2FEinck0%2FLegadoSource%2Fmain%2Fsources%2Fall.json\"&gt;全部导入仓库书源&lt;/a&gt;&lt;/p&gt;&lt;p&gt;集合版本：846b76a167be&lt;/p&gt;&lt;p&gt;网络导入原始地址：&lt;/p&gt;&lt;p&gt;https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json&lt;/p&gt;&lt;p&gt;返回列表可逐个查看简介、文件最近提交和规则版本，并单独导入。新增、修改、删除书源后由 CI 自动同步；在阅读中刷新本订阅即可获取新列表。删除条目不会删除你已导入的书源；刷新不会后台覆盖规则，导入仍需手动确认。&lt;/p&gt;&lt;p&gt;&lt;a href=\"https://github.com/Einck0/LegadoSource/commits/main/sources\"&gt;查看仓库书源更新记录&lt;/a&gt;&lt;/p&gt;"
     },
     {
       "title": "kakuyomu",

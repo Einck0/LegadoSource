@@ -7,7 +7,7 @@
 - `sources/*.json`（不含 `all.json`）是唯一书源输入。
 - `sources/all.json` 是书源批量导入数组。
 - `subscription/source.json` 是阅读 `RssSource` 订阅规则数组。
-- `subscription/catalog.json` 是目录快照；每条 `description` 携带完整详情正文，第一条是「全部导入 / 更新订阅」入口。无需单独下载 raw HTML 正文页。
+- `subscription/catalog.json` 是目录快照；每条 `description` 携带完整详情正文。首条「更新本订阅规则」使用独立文章键 `subscription/source.json`；第二条「全部导入」保留 `sources/all.json` 原键。无需单独下载 raw HTML 正文页。
 
 源简介直接取 `bookSourceComment`，分组取 `bookSourceGroup`，更新时间取文件最近一次 Git 提交；当前规则版本取源对象摘要。修改源规则会同步改变目录详情中的版本，不要求维护另一份条目清单。
 
@@ -24,15 +24,31 @@
 
 ## 从现有订阅更新规则
 
-1. 已安装旧版仓库订阅时，先返回订阅目录下拉刷新，再打开首条「全部导入 / 更新订阅」。该条仍使用原来的 `sources/all.json` 链接作为文章身份、相同目录字段和非空内嵌正文；旧规则能直接读到新的更新入口，不需要先复制 raw 地址重新导入。即使仓库没有书源，此入口仍存在。
-2. 点击「更新本订阅规则」，由阅读打开订阅源导入框。手动勾选 **LegadoSource · 书源目录** 后确认；核对版本按 `lastUpdateTime` 决定已有项是否默认勾选，本订阅可能显示「已有」且未选中。取消只关闭窗口，不写入订阅。首次使用则仍从订阅源管理网络导入 `subscription/source.json`。
-3. 这是用户确认后的订阅规则替换；普通下拉刷新只获取目录，单独／全部导入仍用于书源，不会因更新订阅而改写书源或正文缓存。
+1. 从仓库订阅的**目录列表**打开独立首条「更新本订阅规则 · LegadoSource」，再点击正文的同名链接。旧版规则的目录字段不变，成功取得新目录后即可解析该条目；无需先更新规则才能发现入口。即使仓库没有书源，此入口仍存在。
+2. 阅读打开订阅源导入框后，确认 **LegadoSource · 书源目录** 被选中并导入。核对版本按 `lastUpdateTime` 决定默认勾选；本规则声明确定性的 Unix 毫秒修订时间 `1796104800000`（2026-12-01 06:00 UTC），新于旧版的 `0`。相等版本不会默认选中，可手动勾选；取消不写入。该时间只随订阅规则修订递增，不随生成时间或书源内容变化。首次使用仍从订阅源管理网络导入 `subscription/source.json`。
+3. 这是用户确认后的订阅规则替换；不会自动请求目录、改写书源或替换正文缓存。更新动作的文章键及目标始终是稳定的 `subscription/source.json`，因此收藏该操作也仍指向最新规则地址。旧汇总文章和收藏无需删除；它们的书源导入入口仍有效。
+
+**撤回此前“重新导入即可解决”的确定说法。** 用户实际仍看到 `37a2357bb8ba` 的旧汇总正文，旧发布检查只证明服务器文件已更新，不证明手机收到新目录或选用了新正文。不要把这一反馈归因为用户没刷新或没勾选。目录首条标题／脱敏截图可先区分“未取得新目录”与“新目录后仍读旧正文”；必要时再查实际阅读版本。不能要求先清数据再使用。
 
 固定版 `ImportRssSourceViewModel` 下载并解码目标数组，按 `sourceUrl` 对比，确认时仅将勾选项交给 `SourceHelp.insertRssSource`，再由 `RssSourceDao.insert` 的 `REPLACE` 保存；不删除登录配置缓存。[11][12][13][15] 更新前后 `sourceUrl` 逐字保持为 `https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json`，`RssSource.getKey()` 返回这个标识，`BaseSource` 的加密登录配置使用独立的 `userInfo_${getKey()}` 命名空间。[1][14] 因此同键导入继续读取已保存的四项翻译配置，无需先删除原订阅或重新填写 Key；导出的 JSON 只含表单定义，没有输入值。
 
-同键模型探针已将旧规则和新规则实际解析为两个原生 `RssSource`：旧对象通过原样 `BaseSource.putLoginInfo` 保存四项合成设置，替换后新对象用原样 `getLoginInfoMap` 及 AES 读回相同值；不同身份读不到，导出规则也不含输入值。DAO 替换与 `CacheManager` 使用显式内存适配器，未执行 Room 或 Android 磁盘。
+### 旧正文的可复现机制与证据边界
 
-源码链核对、上述合成设备/配置的原生 AES 探针及目录/链接检查，与真实 Android UI、Room 磁盘保存和 WebView 点按是不同证据。本次不宣称已在用户手机上实测；客户端升级或接口变化仍需按实际版本验证。
+- **导入与请求不同层**：固定版确认导入只保存规则，不由此保证已打开页面重新请求。`RssSortActivity` 持有的 `rssSource` 在创建页面和编辑源返回成功时初始化；在线导入不是该编辑返回路径。[17] 未请求或请求失败时，旧文章仍可显示。
+- **文章与收藏不同层**：文章主键是 `origin + link`。目录首页 REPLACE 更新文章表，分页 append 为 IGNORE；`ReadRssViewModel.initData` 却先读同键收藏，找不到再读文章表。[4][7][8][16] 因此即使从新列表点入，旧收藏仍可能提供旧正文。非空 description 直接显示，正文页刷新仅 finish/reload，不等于重新抓目录。[4][5]
+- **修复对应关系**：仅在旧 `sources/all.json` 正文加按钮不足以避开上述收藏优先链。独立更新条目使用不同文章键，既保留旧汇总及收藏，又使新操作可达。修订时间解决旧／新规则的默认选择识别，不解决网络未取得目录的问题。
+
+使用真实 Git `088f586` 旧目录（汇总正文 `37a2357bb8ba`）、`09da884` 同键新目录（`846b76a167be`）与本次产物，在固定版组件及隔离 SQLite 中执行了以下检查：
+
+| 检查 | 实际结果与执行边界 |
+|---|---|
+| 真实 HTTP → 真实规则解析 | OkHttp 从受控回环服务取得一次新目录响应，原样 `RssParserByRule`、`AnalyzeRule`、JSONPath 分别用旧／新规则解析同一响应，输出四条完全相同的文章，首条为独立更新动作。不是 Android `AnalyzeUrl` 网络路径或手机实际请求。 |
+| 未请求／请求失败负对照 | 新规则替换后不请求目录，以及实际受控 HTTP 503 后不写入解析行，均保留旧正文；失败保留由探针驱动，不冒充 Android 调度。 |
+| 本地文章／收藏选择 | 真实 SQLite 执行实体主键与 DAO 的 REPLACE、IGNORE、查询和清理语义；原样摘取的 Kotlin 选择语句及原生 `RssStar.toRssArticle` 处理 SQL 结果。14 个状态场景、20 组选择验证了同键旧收藏可遮蔽 `09da884` 正文，而无法遮蔽独立更新条目。SQLite DDL 为测试适配，不是 Android Room。 |
+| 导入与版本比较 | 从原生解析正文用 HTML 解析器取得 `/rssSource` 锚点。WebView → `OnLineImportActivity` 分派为固定源码核对；实际 HTTP 规则响应经摘取的原样 URL 导入解码、比较、确认方法执行。旧版默认选中，相等版不选，取消不调用保存，确认同键替换；UI 确认框未运行。 |
+| 配置保护 | 原生 `RssSource`／`BaseSource`／AES 使用合成设备标识和设置，同键新对象读回相同值，不同身份读不到，导出不含输入值或密文。导入方法保存边界和 `CacheManager` 为内存适配；SQLite 同键替换另行验证，不声称 Android 磁盘持久化已验。 |
+
+这些结果证明已存在可复现的缺陷机制，以及独立入口在所测状态下的效果；**未证明用户有收藏、请求失败或使用相同 APK**。本轮主机有 adb 但无连接设备，也没有现成 emulator／SDK 命令。没有搭建新平台，未运行 Android UI、WebView 点按、Room 或用户设备；发布后仍待 Android 实测，不能以组件自测或远端 HTTP 200 关闭用户问题。
 
 ## 本地测试覆盖
 
@@ -44,13 +60,14 @@ python3 scripts/build-bundle.py
 git diff --check
 ```
 
-测试只使用 Python 标准库、Git 和临时目录，不访问 Kakuyomu 或任何书源站点：
+生成器测试只使用 Python 标准库、Git 和临时目录，不访问 Kakuyomu 或任何书源站点（全套回归另包含 Node 翻译测试）：
 
 - 同一源集合生成确定性的批量文件、目录与订阅规则。
 - 新增、修改、删除及零源快照：不要求源自行填 `lastUpdateTime`。
 - 订阅模型必要字段与 JSONPath 字段对应，快照清理规则和无下一页哨兵。
 - 完整单独/全部书源导入 URI 仍走 `/bookSource`，自更新走 `/rssSource`，解码后分别指向真正的书源或订阅数组；文件名空格、引号、非 ASCII、`&` 正确编码。
-- 已发布旧版的目录选择器保持兼容，零/有书源时首条都有自更新入口；目标订阅身份及翻译四项表单保持稳定。
+- 已发布旧版的目录选择器保持兼容，零/有书源时首条都是独立更新入口，旧汇总键与批量入口保留且不与更新动作重键；目标订阅身份及翻译四项表单保持稳定。
+- 订阅修订时间及操作正文不随书源新增、修改、删除或重复生成而变化，避免每次构建制造更新。
 - 模拟消费链的一次 HTML unescape 后，用 HTMLParser 检查恶意名称/简介仍为文本，无活动标签和事件属性。
 - CI 暂存首次生成的未跟踪文件；重复生成无变化时不再提交或推送（测试仅拦截外部 push，临时 Git 的暂存和提交是真实执行）。
 - 错误输入不会改写既有全部产物。
@@ -91,3 +108,5 @@ git diff --check
 [13] https://raw.githubusercontent.com/gedoor/legado/da17bb2bed44f30b12a524c2457e32a20b16fa41/app/src/main/java/io/legado/app/data/dao/RssSourceDao.kt — 按同键 REPLACE
 [14] https://raw.githubusercontent.com/gedoor/legado/da17bb2bed44f30b12a524c2457e32a20b16fa41/app/src/main/java/io/legado/app/data/entities/BaseSource.kt — 设备相关 AES 登录配置命名空间
 [15] https://raw.githubusercontent.com/gedoor/legado/da17bb2bed44f30b12a524c2457e32a20b16fa41/app/src/main/java/io/legado/app/help/source/SourceHelp.kt — 订阅插入路径
+[16] https://raw.githubusercontent.com/gedoor/legado/da17bb2bed44f30b12a524c2457e32a20b16fa41/app/src/main/java/io/legado/app/data/dao/RssStarDao.kt — 收藏单键查询
+[17] https://raw.githubusercontent.com/gedoor/legado/da17bb2bed44f30b12a524c2457e32a20b16fa41/app/src/main/java/io/legado/app/ui/rss/article/RssSortActivity.kt — 页面持有规则的初始化边界

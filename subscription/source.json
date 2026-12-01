@@ -1,6 +1,7 @@
 [
   {
     "sourceUrl": "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json",
+    "lastUpdateTime": 1796104800000,
     "sourceName": "LegadoSource · 书源目录",
     "sourceGroup": "书源仓库",
     "sourceComment": "目录首条可更新本订阅规则（需勾选确认），也可手动导入书源；登录/配置可填写共享的 url、apiKey、model、maxChars，用于指定书源中文翻译。正文会发送到自填接口，可能产生 API 费用；仅导入可信规则。配置不是网站账号，不会后台覆盖已导入规则。详见仓库 docs/translation.md。",

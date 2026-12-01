@@ -69,6 +69,13 @@ class BuildBundleTests(unittest.TestCase):
     def catalog(self):
         return json.loads((self.subscription / "catalog.json").read_text(encoding="utf-8"))
 
+    def book_items(self):
+        return [item for item in self.catalog()["items"]
+                if "/sources/" in item["link"] and not item["link"].endswith("/all.json")]
+
+    def overview(self):
+        return next(item for item in self.catalog()["items"] if item["link"].endswith("/sources/all.json"))
+
     def write_source(self, filename, value):
         (self.sources / filename).write_text(
             json.dumps(value, ensure_ascii=False), encoding="utf-8"
@@ -168,7 +175,7 @@ class BuildBundleTests(unittest.TestCase):
             self.assertEqual(rule[field], expected)
         catalog = self.catalog()
         self.assertEqual(catalog["next"], "")  # Non-empty rule enables snapshot cleanup in Legado.
-        self.assertEqual(len(catalog["items"]), 2)
+        self.assertEqual(len(catalog["items"]), 3)
         targets = []
         rss_targets = []
         for item in catalog["items"]:
@@ -199,7 +206,7 @@ class BuildBundleTests(unittest.TestCase):
         self.assertEqual(rss_targets, ["subscription/source.json"])
         self.assertEqual(targets.count("sources/all.json"), 2)
         self.assertEqual(targets.count("sources/a 空格&.json"), 1)
-        item = catalog["items"][1]
+        item = self.book_items()[0]
         self.assertEqual(item["title"], "测试")
         self.assertEqual(item["updated"], self.git("log", "-1", "--format=%cI", "--", "sources/a 空格&.json"))
         self.assertEqual(
@@ -230,9 +237,17 @@ class BuildBundleTests(unittest.TestCase):
                 self.assertEqual(rule["sourceUrl"], stable_key)
                 for field, selector in legacy.items():
                     self.assertEqual(rule[field], selector)
-                item = self.catalog()["items"][0]
-                self.assertIn("更新订阅", item["title"])
-                self.assertEqual(item["link"], "https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json")
+                catalog = self.catalog()
+                self.assertEqual(len(catalog["items"]), count + 2)
+                self.assertEqual(len({item["link"] for item in catalog["items"]}), count + 2)
+                item = catalog["items"][0]
+                self.assertEqual(item["title"], "更新本订阅规则 · LegadoSource")
+                # The old overview keeps its key, but can no longer hide the update
+                # action behind a saved/starred body with that old origin+link.
+                self.assertEqual(item["link"], rule_url)
+                self.assertNotEqual(item["link"], self.overview()["link"])
+                self.assertEqual(self.overview()["link"],
+                                 "https://raw.githubusercontent.com/Einck0/LegadoSource/main/sources/all.json")
                 detail = DetailParser(item["description"])
                 self.assertFalse(detail.active)
                 updates = [link for link in detail.links if urlsplit(link).path == "/rssSource"]
@@ -244,31 +259,56 @@ class BuildBundleTests(unittest.TestCase):
                 text = "".join(detail.text)
                 for instruction in ("更新本订阅规则", "勾选", "确认", "取消不会更新"):
                     self.assertIn(instruction, text)
-                self.assertTrue(any(urlsplit(link).path == "/bookSource" for link in detail.links))
+                self.assertFalse(any(urlsplit(link).path == "/bookSource" for link in detail.links))
+                batch = DetailParser(self.overview()["description"])
+                self.assertTrue(any(urlsplit(link).path == "/bookSource" for link in batch.links))
+                self.assertIn("重新导入规则不等于重新请求目录", text)
+
+    def test_rule_revision_is_stable_across_catalog_changes(self):
+        self.assertEqual(self.run_builder().returncode, 0)
+        rule_path = self.subscription / "source.json"
+        original = rule_path.read_bytes()
+        revision = json.loads(original)[0]["lastUpdateTime"]
+        self.assertIs(type(revision), int)
+        self.assertEqual(revision, 1796104800000)
+        original_action = self.catalog()["items"][0]
+        self.assertEqual(datetime.fromisoformat(original_action["updated"]).timestamp() * 1000, revision)
+        # Book changes affect the catalog, not the subscription revision or saved
+        # action body: its stable URL always fetches the latest rules.
+        for comment in ("首次", "修改"):
+            self.write_source("a.json", [{"bookSourceName": "测试", "bookSourceUrl": "https://example.invalid",
+                                         "bookSourceComment": comment}])
+            self.assertEqual(self.run_builder().returncode, 0)
+            self.assertEqual(rule_path.read_bytes(), original)
+            self.assertEqual(self.catalog()["items"][0], original_action)
+        (self.sources / "a.json").unlink()
+        self.assertEqual(self.run_builder().returncode, 0)
+        self.assertEqual(rule_path.read_bytes(), original)
+        self.assertEqual(self.catalog()["items"][0], original_action)
 
     def test_subscription_tracks_add_modify_delete_even_without_declared_time(self):
         first = {"bookSourceName": "甲", "bookSourceUrl": "https://a.example.invalid"}
         second = {"bookSourceName": "乙", "bookSourceUrl": "https://b.example.invalid"}
         self.write_source("a.json", [first])
         self.assertEqual(self.run_builder().returncode, 0)
-        before = self.catalog()["items"][1]
+        before = self.book_items()[0]
         self.write_source("b.json", [second])
         self.assertEqual(self.run_builder().returncode, 0)
-        self.assertEqual([i["title"] for i in self.catalog()["items"]][1:], ["甲", "乙"])
+        self.assertEqual([i["title"] for i in self.book_items()], ["甲", "乙"])
         self.write_source("a.json", [{**first, "bookSourceComment": "新简介"}])
         self.assertEqual(self.run_builder().returncode, 0)
-        changed = self.catalog()["items"][1]
+        changed = self.book_items()[0]
         self.assertEqual(changed["link"], before["link"])
         self.assertNotEqual(changed["description"], before["description"])
         self.assertIn("新简介", "".join(DetailParser(changed["description"]).text))
         (self.sources / "a.json").unlink()
         self.assertEqual(self.run_builder().returncode, 0)
-        self.assertEqual([i["title"] for i in self.catalog()["items"]][1:], ["乙"])
+        self.assertEqual([i["title"] for i in self.book_items()], ["乙"])
         self.assertEqual(json.loads(self.bundle.read_text()), [second])
         (self.sources / "b.json").unlink()
         self.assertEqual(self.run_builder().returncode, 0)
-        self.assertEqual(len(self.catalog()["items"]), 1)
-        self.assertIn("0 个书源", "".join(DetailParser(self.catalog()["items"][0]["description"]).text))
+        self.assertEqual(len(self.catalog()["items"]), 2)
+        self.assertIn("0 个书源", "".join(DetailParser(self.overview()["description"]).text))
 
     def test_detail_is_safe_after_legado_html_unescape(self):
         attack = '<script>alert(1)</script><img src=x onerror="evil()"> & &#60;tag&#62; ]]> "'
@@ -277,7 +317,7 @@ class BuildBundleTests(unittest.TestCase):
         self.write_source('a "&雪.json', [source])
         result = self.run_builder()
         self.assertEqual(result.returncode, 0, result.stderr)
-        detail = DetailParser(self.catalog()["items"][1]["description"])
+        detail = DetailParser(self.book_items()[0]["description"])
         self.assertFalse(detail.active)
         self.assertIn(attack, "".join(detail.text))
         for link in detail.links:
