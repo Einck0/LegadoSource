@@ -51,7 +51,7 @@ class TranslationContractTests(unittest.TestCase):
             ".followRedirects(false)", ".followSslRedirects(false)",
             ".retryOnConnectionFailure(false)", ".cookieJar(Packages.okhttp3.CookieJar.NO_COOKIES)",
             ".addNetworkInterceptor(rejectNonSuccess)", ".callTimeout(60000, unit)",
-            "response.peekBody(1048577)", "finish_reason !== 'stop'",
+            "response.peekBody(1048577)", "finish !== 'stop'",
         ):
             self.assertIn(required, library)
         for forbidden in ("new Packages.io.legado.app.data.entities.RssSource", "SourceHelp", "JavaAdapter", "java.ajax", "java.connect", "java.log", "getLoginHeader", "putLoginHeader", "cache.put", "setSourceUrl", "getDeclared", "trustAll", "max_completion_tokens"):
