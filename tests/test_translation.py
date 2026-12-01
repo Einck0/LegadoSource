@@ -51,7 +51,7 @@ class TranslationContractTests(unittest.TestCase):
             ".followRedirects(false)", ".followSslRedirects(false)",
             ".retryOnConnectionFailure(false)", ".cookieJar(Packages.okhttp3.CookieJar.NO_COOKIES)",
             ".addNetworkInterceptor(rejectNonSuccess)", ".callTimeout(60000, unit)",
-            "response.peekBody(1048577)", "finish !== 'stop'",
+            "response.peekBody(1048577)", "context.retries >= 3",
         ):
             self.assertIn(required, library)
         for forbidden in ("new Packages.io.legado.app.data.entities.RssSource", "SourceHelp", "JavaAdapter", "java.ajax", "java.connect", "java.log", "getLoginHeader", "putLoginHeader", "cache.put", "setSourceUrl", "getDeclared", "trustAll", "max_completion_tokens"):
@@ -60,15 +60,15 @@ class TranslationContractTests(unittest.TestCase):
         self.assertNotIn("sk-", json.dumps(self.source, ensure_ascii=False))
         self.assertNotIn("Authorization", self.source["header"])
 
-    def test_protocol_is_text_ids_not_html_or_line_echo(self):
+    def test_protocol_is_plain_text_with_no_translation_gates(self):
         library = self.source["jsLib"]
         for required in (
-            "Each object has an integer id and a text string",
-            "Output only a valid JSON array",
-            "JSON.stringify(batch)", "node.childNodes()", "node.getWholeText()",
+            "Translate it in full, from beginning to end", "Output only the translated prose",
+            "{role: 'user', content: text}", "return message.content;", "node.childNodes()", "node.getWholeText()",
         ):
             self.assertIn(required, library)
-        for removed in ("restoreLayout", "original.rows.length", "⟦LGS", "function layout("):
+        for removed in ("restoreLayout", "original.rows.length", "⟦LGS", "function layout(",
+                        "JSON.stringify(batch)", "finish_reason", "message.refusal", "message.content.trim", "译文 ID", "JSON.parse(value)"):
             self.assertNotIn(removed, library)
 
     def test_saved_javascript_behavior(self):
@@ -83,11 +83,11 @@ class TranslationContractTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertTrue(report["pass"])
         self.assertIn(
-            "quality blind spot: missing sentence inside same ID is NOT mechanically detectable",
+            "chapter retry budget shared across blocks",
             report["checks"],
         )
         self.assertIn(
-            "later batch failure never returns or calls caller save, and never retries",
+            "later block failure never returns or calls caller save",
             report["checks"],
         )
 
