@@ -1,7 +1,7 @@
 [
   {
     "sourceUrl": "https://raw.githubusercontent.com/Einck0/LegadoSource/main/subscription/catalog.json",
-    "lastUpdateTime": 1796111869000,
+    "lastUpdateTime": 1796199451000,
     "sourceName": "LegadoSource · 书源目录",
     "sourceGroup": "书源仓库",
     "sourceComment": "浏览本仓库的书源，查看简介并按需导入。首条「使用与更新」提供全部导入和订阅规则更新入口，各书源详情可单独导入。刷新订阅只获取目录；添加或更新书源仍需勾选确认，不会后台覆盖或删除。Kakuyomu 默认翻译为中文，请在本订阅菜单的「登录」中填写翻译接口；正文会发送至该接口，可能产生 API 费用。Wenku8 直接阅读中文原文。翻译配置不是站点账号；请仅导入可信规则。",
