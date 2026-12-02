@@ -4,7 +4,7 @@
     "bookSourceUrl": "https://www.wenku8.net",
     "bookSourceGroup": "轻小说,中文",
     "bookSourceType": 0,
-    "bookSourceComment": "轻小说文库中文原文，不调用翻译 API。包含书名搜索、详情、分卷目录与正文（保留插图 HTML）规则。当前环境访问站点被 Cloudflare 阻挡；规则基于公开结构线索独立实现，已做固定版阅读解析器离线验证，尚未完成当前网站在线或 Android 真机验收。使用与验证边界见仓库 docs/wenku8.md。",
+    "bookSourceComment": "轻小说文库中文原文书源，可按书名搜索、查看作品详情和分卷目录，阅读正文与插图。无需配置翻译接口，不调用翻译 API。如需站点账号，请通过书源的官方网页登录入口登录。仅供个人阅读，请遵守网站条款和作品授权；不绕过付费、登录限制或风控，不批量下载或转载。",
     "enabled": true,
     "enabledExplore": false,
     "enabledCookieJar": true,

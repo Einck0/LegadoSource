@@ -22,7 +22,7 @@ def subscription_rule():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     # No generator main: do not alter real generated artifacts or Git metadata.
-    return module.build_subscription([], "[]\n")[0]
+    return module.build_subscription([])[0]
 
 
 class TranslationContractTests(unittest.TestCase):
